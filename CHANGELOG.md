@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.4.3 - 2026-12-16
+
+### Real Mode
+
+- Saving a personal trigger now updates the check-in decision on the next scan, even when the screen text stays the same.
+- Blank scans clear the previous score and category while retaining the last successful model check and alert time.
+- The check-in status now reflects personal triggers even when the model score is low.
+
+Guardian for Android is rebuilt as 0.4.3 (version code 13) with the existing release signing identity. The Android features and pairing protocol are unchanged.
+
+The Windows x64 installer includes the local model and OCR runtime. Windows may show a publisher warning because the installer is unsigned. Use SHA256SUMS.txt to verify both downloads.
+
 ## 0.4.2 - 2026-10-25
 
 ### Guardian unlock completion

@@ -13,11 +13,11 @@ Features include:
 
 Supporting projects include PyTorch, FastAPI, Uvicorn, OpenCV, Pillow, ZXing, and qrcode. Screen content stays on the PC; remote delivery requires connectivity. Scores are not clinical diagnoses.
 
-## Download 0.4.2
+## Download 0.4.3
 
-- [Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.2/CareKoala-Setup-0.4.2-x64.exe)
-- [Android Guardian APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.2/CareKoala-Guardian-0.4.2.apk)
-- [Release notes and SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.2)
+- [Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.3/CareKoala-Setup-0.4.3-x64.exe)
+- [Android Guardian APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.3/CareKoala-Guardian-0.4.3.apk)
+- [Release notes and SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.3)
 
 ## Monitoring
 
