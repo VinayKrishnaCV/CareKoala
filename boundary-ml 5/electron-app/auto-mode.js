@@ -28,6 +28,13 @@ class AutoMode {
     this.status = status;
     this.ops.changed?.(this.snapshot());
   }
+  clearResult() {
+    this.decision = null;
+    this.score = null;
+    this.level = null;
+    this.category = null;
+    this.triggered = false;
+  }
   start() {
     if (this.pending)
       throw new Error("The previous cycle is still finishing. Please wait.");
@@ -35,15 +42,11 @@ class AutoMode {
     this.running = true;
     this.lastText = null;
     this.alerted = false;
-    this.decision = null;
-    this.score = null;
-    this.level = null;
-    this.category = null;
+    this.clearResult();
     this.cycles = 0;
     this.recognizedItems = null;
     this.lastCheck = null;
     this.lastPublication = null;
-    this.triggered = false;
     this.error = null;
     this.pending = this.loop().finally(() => {
       this.pending = null;
@@ -80,24 +83,26 @@ class AutoMode {
         const fingerprint = this.ops.hash(
           messages.map((m) => m.text).join("\n"),
         );
-        if (fingerprint !== this.lastText) {
-          const triggered =
-            messages.length && this.ops.triggers
-              ? this.ops.triggers(messages).length > 0
-              : false;
+        const triggered = (this.ops.triggers?.(messages) ?? []).length > 0;
+        if (!messages.length) {
+          this.clearResult();
+          this.lastText = fingerprint;
+          this.update("No text recognized. Monitoring continues.");
+        } else if (fingerprint !== this.lastText || triggered !== this.triggered) {
+          this.clearResult();
           this.triggered = triggered;
           this.update("Checking whether a guardian check-in is recommended");
           let decision = null,
             failure = null;
           try {
-            decision = messages.length ? await this.ops.decide(messages) : null;
+            decision = await this.ops.decide(messages);
           } catch (error) {
             if (!triggered) throw error;
             failure = error;
           }
           if (!this.running) break;
-          this.decision = decision;
-          this.lastCheck = new Date().toISOString();
+          this.decision = triggered || decision;
+          if (!failure) this.lastCheck = new Date().toISOString();
           if (!failure && this.score >= 8 && this.ops.lockdown) {
             this.running = false;
             this.stopReason = "Paused for guardian unlock";

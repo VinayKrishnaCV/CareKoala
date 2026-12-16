@@ -1,6 +1,68 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {AutoMode}=require('../auto-mode');
+test('changing trigger matches on stationary text refreshes the check-in decision', async () => {
+  const matches = [false, true, true, false];
+  let cycle = -1;
+  let alerts = 0;
+  let checks = 0;
+  const decisions = [];
+  const auto = new AutoMode({
+    capture: async () => {
+      if (cycle >= 0) decisions.push(auto.snapshot().decision);
+      if (++cycle === matches.length) auto.stop();
+      return ['screen'];
+    },
+    ocr: async () => ({ lines: [{ text: 'sample' }] }),
+    hash: text => text,
+    triggers: () => matches[cycle] ? ['sample'] : [],
+    decide: async () => {
+      checks++;
+      return false;
+    },
+    alert: async () => {
+      alerts++;
+      return 'published';
+    },
+  });
+  auto.start();
+  await auto.pending;
+  assert.deepEqual(decisions, [false, true, true, false]);
+  assert.equal(alerts, 1);
+  assert.equal(checks, 3);
+});
+
+test('blank OCR clears the displayed result and preserves the last successful check', async () => {
+  let cycle = 0;
+  let lastCheck;
+  const auto = new AutoMode({
+    capture: async () => {
+      if (++cycle === 2) lastCheck = auto.snapshot().lastCheck;
+      if (cycle === 3) auto.stop();
+      return ['screen'];
+    },
+    ocr: async () => ({ lines: cycle === 1 ? [{ text: 'sample' }] : [] }),
+    hash: text => text,
+    decide: async () => {
+      auto.score = 6;
+      auto.level = 'moderate';
+      auto.category = 'sample';
+      return true;
+    },
+    alert: async () => 'published',
+  });
+  auto.start();
+  await auto.pending;
+  const result = auto.snapshot();
+  assert.ok(lastCheck);
+  assert.equal(result.lastCheck, lastCheck);
+  assert.equal(result.recognizedItems, 0);
+  assert.equal(result.score, null);
+  assert.equal(result.level, null);
+  assert.equal(result.category, null);
+  assert.equal(result.decision, null);
+  assert.ok(result.lastPublication);
+});
 test('completion-driven stages do not overlap, unchanged text skips model, positive streak sends once',async()=>{
  let auto,captures=0,ocrActive=false,decisions=0,alerts=0;
  const texts=['same','same','changed','negative'];
