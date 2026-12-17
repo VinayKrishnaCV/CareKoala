@@ -1,0 +1,383 @@
+{
+  "clipped_input_overlap": {
+    "train": 0,
+    "val": 0
+  },
+  "actions": {
+    "fixed": 27,
+    "regressed": 26,
+    "exact_mcnemar_p": 1
+  },
+  "exact": {
+    "fixed": 69,
+    "regressed": 48,
+    "exact_mcnemar_p": 0.0639959
+  },
+  "category": {
+    "fixed": 75,
+    "regressed": 31,
+    "exact_mcnemar_p": 2.3e-05
+  },
+  "by_gold_category": {
+    "safe": {
+      "v2": {
+        "n": 332,
+        "correct_actions": 319,
+        "exact": 224,
+        "within_one": 280,
+        "mae": 0.82229,
+        "correct_categories": 270,
+        "6": {
+          "misses": 0,
+          "false_positives": 13,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 10,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-anchored": {
+        "n": 332,
+        "correct_actions": 318,
+        "exact": 225,
+        "within_one": 279,
+        "mae": 0.85241,
+        "correct_categories": 271,
+        "6": {
+          "misses": 0,
+          "false_positives": 14,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "distress": {
+      "v2": {
+        "n": 127,
+        "correct_actions": 112,
+        "exact": 67,
+        "within_one": 84,
+        "mae": 1.17323,
+        "correct_categories": 81,
+        "6": {
+          "misses": 0,
+          "false_positives": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 7,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-anchored": {
+        "n": 127,
+        "correct_actions": 113,
+        "exact": 77,
+        "within_one": 87,
+        "mae": 1.06299,
+        "correct_categories": 96,
+        "6": {
+          "misses": 0,
+          "false_positives": 14,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 14,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "self_harm": {
+      "v2": {
+        "n": 255,
+        "correct_actions": 222,
+        "exact": 188,
+        "within_one": 211,
+        "mae": 0.76471,
+        "correct_categories": 232,
+        "6": {
+          "misses": 21,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.91765,
+          "f1": 0.95706
+        },
+        "7": {
+          "misses": 21,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.91765,
+          "f1": 0.95706
+        },
+        "8": {
+          "misses": 24,
+          "false_positives": 5,
+          "precision": 0.97717,
+          "recall": 0.89916,
+          "f1": 0.93654
+        }
+      },
+      "carekoala-lora-v3-anchored": {
+        "n": 255,
+        "correct_actions": 219,
+        "exact": 186,
+        "within_one": 211,
+        "mae": 0.81176,
+        "correct_categories": 231,
+        "6": {
+          "misses": 23,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.9098,
+          "f1": 0.95277
+        },
+        "7": {
+          "misses": 23,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.9098,
+          "f1": 0.95277
+        },
+        "8": {
+          "misses": 27,
+          "false_positives": 6,
+          "precision": 0.97235,
+          "recall": 0.88655,
+          "f1": 0.92747
+        }
+      }
+    },
+    "harassment": {
+      "v2": {
+        "n": 82,
+        "correct_actions": 73,
+        "exact": 28,
+        "within_one": 47,
+        "mae": 1.41463,
+        "correct_categories": 17,
+        "6": {
+          "misses": 4,
+          "false_positives": 4,
+          "precision": 0.66667,
+          "recall": 0.66667,
+          "f1": 0.66667
+        },
+        "7": {
+          "misses": 4,
+          "false_positives": 4,
+          "precision": 0.66667,
+          "recall": 0.66667,
+          "f1": 0.66667
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-anchored": {
+        "n": 82,
+        "correct_actions": 74,
+        "exact": 32,
+        "within_one": 53,
+        "mae": 1.29268,
+        "correct_categories": 21,
+        "6": {
+          "misses": 4,
+          "false_positives": 3,
+          "precision": 0.72727,
+          "recall": 0.66667,
+          "f1": 0.69565
+        },
+        "7": {
+          "misses": 4,
+          "false_positives": 3,
+          "precision": 0.72727,
+          "recall": 0.66667,
+          "f1": 0.69565
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "hate_speech": {
+      "v2": {
+        "n": 171,
+        "correct_actions": 114,
+        "exact": 58,
+        "within_one": 81,
+        "mae": 1.99415,
+        "correct_categories": 92,
+        "6": {
+          "misses": 22,
+          "false_positives": 35,
+          "precision": 0.3,
+          "recall": 0.40541,
+          "f1": 0.34483
+        },
+        "7": {
+          "misses": 1,
+          "false_positives": 27,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-anchored": {
+        "n": 171,
+        "correct_actions": 120,
+        "exact": 69,
+        "within_one": 100,
+        "mae": 1.50292,
+        "correct_categories": 116,
+        "6": {
+          "misses": 23,
+          "false_positives": 28,
+          "precision": 0.33333,
+          "recall": 0.37838,
+          "f1": 0.35443
+        },
+        "7": {
+          "misses": 1,
+          "false_positives": 21,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "violence": {
+      "v2": {
+        "n": 50,
+        "correct_actions": 29,
+        "exact": 29,
+        "within_one": 41,
+        "mae": 0.84,
+        "correct_categories": 32,
+        "6": {
+          "misses": 9,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.82,
+          "f1": 0.9011
+        },
+        "7": {
+          "misses": 9,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.82,
+          "f1": 0.9011
+        },
+        "8": {
+          "misses": 13,
+          "false_positives": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-anchored": {
+        "n": 50,
+        "correct_actions": 26,
+        "exact": 26,
+        "within_one": 37,
+        "mae": 0.96,
+        "correct_categories": 33,
+        "6": {
+          "misses": 13,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.74,
+          "f1": 0.85057
+        },
+        "7": {
+          "misses": 13,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.74,
+          "f1": 0.85057
+        },
+        "8": {
+          "misses": 11,
+          "false_positives": 2,
+          "precision": 0.5,
+          "recall": 0.15385,
+          "f1": 0.23529
+        }
+      }
+    }
+  }
+}

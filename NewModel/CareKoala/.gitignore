@@ -25,3 +25,6 @@ models/eval/*_server.log
 
 # Editor lock files (LibreOffice etc.)
 .~lock.*#
+
+# Locally compiled benchmark splits
+data/processed/

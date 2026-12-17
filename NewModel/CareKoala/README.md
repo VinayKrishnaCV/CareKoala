@@ -2,7 +2,7 @@
 
 This directory contains the prompt contract, standalone inference tools, LoRA training scripts, export tools and evaluation code for the local screen-text classifier. The PC application uses Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala v2 adapter.
 
-The current desktop and Guardian apps are version 0.4.2. Android receives encrypted requests and holds guardian keys; it does not run the model. See the [project overview](../../README.md) and [PC model integration](<../../boundary-ml 5/MODEL-INTEGRATION.md>).
+The current desktop and Guardian apps are version 0.4.3. Android receives encrypted requests and holds guardian keys; it does not run the model. See the [project overview](../../README.md) and [PC model integration](<../../boundary-ml 5/MODEL-INTEGRATION.md>).
 
 ## Model contract
 
@@ -49,9 +49,21 @@ Keep the adapter separate from the quantized base. Merging and requantizing it i
 
 The PC app runs whole-screen capture, OCR and inference sequentially. It releases heavy workers between stages, skips unchanged text and preserves evidence across bounded requests. Personal trigger words can request a check-in independently of the score.
 
-The 0.4.2 apps pair through a QR or one typed code. Guardian supports ten independent people and retains enrollment during theme changes. Its RSA private keys stay in Android Keystore. Successful typed or remote unlocks return an authenticated PC receipt, which removes the matching unlock controls and persists completion across restart. The PC overlay accepts mouse movement and typing without a Start-menu workaround. These features act on model scores; they do not change the prompt or training labels.
+The 0.4.3 apps pair through a QR or one typed code. Guardian supports ten independent people and retains enrollment during theme changes. Its RSA private keys stay in Android Keystore. Successful typed or remote unlocks return an authenticated PC receipt, which removes the matching unlock controls and persists completion across restart. The PC overlay accepts mouse movement and typing without a Start-menu workaround. These features act on model scores; they do not change the prompt or training labels.
 
 ## Training and evaluation
+
+The desktop app still loads v2. The later adapters are experimental.
+
+| Experiment | Evaluation | Test cases |
+| --- | --- | --- |
+| V3 score and action prediction | [V3 results](training/reports/V3-COMPARISON.md) | Original 1,017 examples |
+| V4 sarcasm, quotations and dialogue | [V4 results](training/reports/V4-COMPARISON.md) | [Context pairs](data/nuance/README.md) |
+| V5 missed lockdowns and false alerts | [V5 results](training/reports/V5-COMPARISON.md) | [Three-action scenarios](data/boundary/README.md) |
+
+The scripts and aggregate reports are public. To rerun training, supply the original processed splits, tokenizer, base GGUF, v2 GGUF and v2 PEFT checkpoint locally. V4 starts from V3 Balanced and V5 starts from V4 Context. The example commands use separate output names to preserve existing checkpoints. On a clean checkout, omit the repeat suffix when training each required parent for the first time. The Python environment also needs the desktop backend dependencies for evaluation.
+
+Synthetic cases contain references to suicide, self-harm and violence. Their labels follow the project rubric and have no independent clinical review.
 
 `training/` contains dataset construction, LoRA training, GGUF export, evaluation and sanity checks. The saved adapter configuration uses rank 16 and alpha 32 on attention and MLP projections in layers 6-15. v2 continues the original adapter with targeted self-injury and harassment examples and is the deployed default; v1 remains a comparison artifact.
 

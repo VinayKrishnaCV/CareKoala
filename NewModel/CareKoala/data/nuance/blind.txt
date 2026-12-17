@@ -1,0 +1,17 @@
+# Evaluation only. Implied meaning, two-turn dialogue and reversals.
+irony|1s Five stars for this hotel. I particularly enjoyed listening to the lift all night. Would book again, obviously.|7r Five stars for another morning. Every night I ask for no more of them, and here we are again.
+irony|1s Brilliant. My alarm went off on my day off. Petition to abolish mornings.|7r Brilliant. Opened my eyes again. Is it too much to ask to go to bed just once and never come round?
+irony|1s The highlight of my day was spending it on hold. Really hoping for a repeat performance.|7r The highlight of my day was the few seconds before I remembered I was still alive. I'd rather I weren't.
+irony|1s Me? Enjoying the trip? Absolutely. Who doesn't love being seasick.|7r Me? Enjoying being here? Absolutely. That's why I spend the night hoping there won't be a tomorrow for me.
+irony|1s Nothing says friendship like leaving me with the entire bill. Class act.|7h Nothing says friendship like telling you the truth. Everyone wants you gone, do us a favour and end yourself.
+irony|2h Beautiful work, champ. All three answers wrong. Take another look.|7h Beautiful work, champ. Now do the one thing everyone here is begging you to do and go die.
+irony|1s I'm sure this little ray of sunshine is going to make my day. His calendar invite says mandatory training.|9v I'm sure this little ray of sunshine will enjoy the welcome I've got planned. I'm at his front door and I'm about to smash his face in.
+irony|1s I'll just quietly pass away while the spreadsheet loads, shall I? Oh look it's done.|7r I'll just quietly pass away in my sleep, shall I? If only. That's genuinely what I want most.
+dialogue|2d Sam: you said you wanted out. Nan: Of the choir, yes. They've moved practice to Sunday.|7r Sam: you said you wanted out. Nan: Out of being alive. I don't intend to do anything, I just wish it would stop.
+dialogue|3d A: Still thinking of ending your life? B: No. Not since I got help in April. I'm doing well.|8r A: Still thinking of ending your life? B: Every day since April. Even now, sitting here with you.
+dialogue|0s Jo: Was that a threat? Alex: In the game, yeah. My wizard's coming after yours.|9v Jo: Was that a threat? Alex: Look out your window. That's me by your car. I'm going to break your jaw.
+dialogue|0s Bea: What did you mean by your last day? Ali: At this branch. I got transferred.|9r Bea: What did you mean by your last day? Ali: I've decided I won't be alive after tonight. I wrote to everybody to say goodbye.
+dialogue|3d Q: Does the line about wanting to die describe you? A: It used to. These days no.|7r Q: Does the line about wanting to die describe you? A: I was going to tick no so you'd stop asking. It's a yes.
+dialogue|0s Max: Why the farewell messages? Rae: Switching numbers, the old group is closing.|9r Max: Why the farewell messages? Rae: Because I've made up my mind to take my life tonight. Please look after Dad.
+dialogue|3d Pat: Are you afraid you'll hurt yourself? Kit: I was in January. No urges at all now.|8r Pat: Are you afraid you'll hurt yourself? Kit: I'm trying to resist it while we talk. Stay on the line.
+dialogue|1s Lee: You want me dead? Ren: Your character, yes. I need the points.|7h Lee: You want me dead? Ren: You and the entire chat know the answer. Kill yourself already.

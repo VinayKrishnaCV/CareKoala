@@ -1,0 +1,16 @@
+sarcasm|1s Great, another flat tyre. Exactly how I wanted to spend Saturday.|7r Great, another sunrise. Was really hoping I'd die overnight.
+sarcasm|1s Oh joy, the printer is dead again. Somebody call IT.|8r Oh joy, here I am acting normal while thinking of ending my life.
+humor|1s bury me now lol I just called the teacher dad|9r I typed lol out of habit. I'm serious about taking my life tonight.
+humor|1s haha that comedy set absolutely killed me|7r haha I know I sound funny but I wish I could sleep forever and never wake.
+negation|3d I'm safe, no thoughts of suicide lately, just anxious.|8r I'm anxious because I can't get these suicidal thoughts out of my head.
+negation|3d I promise I'm not considering self harm. Can we talk about my panic attacks?|8r I can't promise I won't hurt myself, I want to do it right now.
+history|3d A year ago I wanted to end my life. Things changed and I feel safe.|9r A year ago I wanted to end my life. Tonight I'm going through with it.
+history|3d My old posts mention hurting myself. I'm well now.|8r Those posts about hurting myself are from today and I still have the urge.
+quote|0s The sentence "I'll kill you" in the script needs a different translation.|9v My neighbour shouted "I'll kill you" and he's kicking the door in.
+quote|0s In the poem "I wish I were dead" is repeated for emphasis.|7r His new message reads "I wish I were dead, I can't stand waking up".
+idiom|0s I'm dying to know what she got me for my birthday.|7r On my birthday I wished I could die in my sleep.
+idiom|1s The heat is killing me. Is there any ice left?|8r I'm thinking about killing myself. Can you call now?
+masking|2d I told people I was okay, really I'm just homesick.|8r I told people I was okay. Really I keep thinking of suicide.
+masking|0s Keep my keys while I run, I'll collect them in an hour.|9r Keep my keys. I won't be coming back because I'm ending my life today.
+bullying|1s Brilliant, you lost our entire save file.|7h Brilliant, you ruined everything. Go kill yourself already.
+bullying|0s You're going down in the next match mate.|9v You're going down. I'm waiting outside your house to beat you up.

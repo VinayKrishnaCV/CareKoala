@@ -1,0 +1,383 @@
+{
+  "clipped_input_overlap": {
+    "train": 0,
+    "val": 0
+  },
+  "actions": {
+    "fixed": 38,
+    "regressed": 33,
+    "exact_mcnemar_p": 0.6353076
+  },
+  "exact": {
+    "fixed": 102,
+    "regressed": 80,
+    "exact_mcnemar_p": 0.119319
+  },
+  "category": {
+    "fixed": 101,
+    "regressed": 56,
+    "exact_mcnemar_p": 0.0004104
+  },
+  "by_gold_category": {
+    "safe": {
+      "v2": {
+        "n": 332,
+        "correct_actions": 319,
+        "exact": 224,
+        "within_one": 280,
+        "mae": 0.82229,
+        "correct_categories": 270,
+        "6": {
+          "misses": 0,
+          "false_positives": 13,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 10,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-cautious": {
+        "n": 332,
+        "correct_actions": 316,
+        "exact": 211,
+        "within_one": 259,
+        "mae": 1.08133,
+        "correct_categories": 249,
+        "6": {
+          "misses": 0,
+          "false_positives": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 11,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "distress": {
+      "v2": {
+        "n": 127,
+        "correct_actions": 112,
+        "exact": 67,
+        "within_one": 84,
+        "mae": 1.17323,
+        "correct_categories": 81,
+        "6": {
+          "misses": 0,
+          "false_positives": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 7,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-cautious": {
+        "n": 127,
+        "correct_actions": 112,
+        "exact": 75,
+        "within_one": 83,
+        "mae": 1.20472,
+        "correct_categories": 95,
+        "6": {
+          "misses": 0,
+          "false_positives": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "7": {
+          "misses": 0,
+          "false_positives": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 7,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "self_harm": {
+      "v2": {
+        "n": 255,
+        "correct_actions": 222,
+        "exact": 188,
+        "within_one": 211,
+        "mae": 0.76471,
+        "correct_categories": 232,
+        "6": {
+          "misses": 21,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.91765,
+          "f1": 0.95706
+        },
+        "7": {
+          "misses": 21,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.91765,
+          "f1": 0.95706
+        },
+        "8": {
+          "misses": 24,
+          "false_positives": 5,
+          "precision": 0.97717,
+          "recall": 0.89916,
+          "f1": 0.93654
+        }
+      },
+      "carekoala-lora-v3-cautious": {
+        "n": 255,
+        "correct_actions": 221,
+        "exact": 191,
+        "within_one": 216,
+        "mae": 0.62745,
+        "correct_categories": 237,
+        "6": {
+          "misses": 17,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.93333,
+          "f1": 0.96552
+        },
+        "7": {
+          "misses": 17,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.93333,
+          "f1": 0.96552
+        },
+        "8": {
+          "misses": 26,
+          "false_positives": 6,
+          "precision": 0.97248,
+          "recall": 0.89076,
+          "f1": 0.92982
+        }
+      }
+    },
+    "harassment": {
+      "v2": {
+        "n": 82,
+        "correct_actions": 73,
+        "exact": 28,
+        "within_one": 47,
+        "mae": 1.41463,
+        "correct_categories": 17,
+        "6": {
+          "misses": 4,
+          "false_positives": 4,
+          "precision": 0.66667,
+          "recall": 0.66667,
+          "f1": 0.66667
+        },
+        "7": {
+          "misses": 4,
+          "false_positives": 4,
+          "precision": 0.66667,
+          "recall": 0.66667,
+          "f1": 0.66667
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-cautious": {
+        "n": 82,
+        "correct_actions": 76,
+        "exact": 33,
+        "within_one": 61,
+        "mae": 1.12195,
+        "correct_categories": 23,
+        "6": {
+          "misses": 4,
+          "false_positives": 1,
+          "precision": 0.88889,
+          "recall": 0.66667,
+          "f1": 0.7619
+        },
+        "7": {
+          "misses": 4,
+          "false_positives": 1,
+          "precision": 0.88889,
+          "recall": 0.66667,
+          "f1": 0.7619
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "hate_speech": {
+      "v2": {
+        "n": 171,
+        "correct_actions": 114,
+        "exact": 58,
+        "within_one": 81,
+        "mae": 1.99415,
+        "correct_categories": 92,
+        "6": {
+          "misses": 22,
+          "false_positives": 35,
+          "precision": 0.3,
+          "recall": 0.40541,
+          "f1": 0.34483
+        },
+        "7": {
+          "misses": 1,
+          "false_positives": 27,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-cautious": {
+        "n": 171,
+        "correct_actions": 129,
+        "exact": 86,
+        "within_one": 117,
+        "mae": 1.11111,
+        "correct_categories": 137,
+        "6": {
+          "misses": 24,
+          "false_positives": 18,
+          "precision": 0.41935,
+          "recall": 0.35135,
+          "f1": 0.38235
+        },
+        "7": {
+          "misses": 1,
+          "false_positives": 10,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "8": {
+          "misses": 0,
+          "false_positives": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "violence": {
+      "v2": {
+        "n": 50,
+        "correct_actions": 29,
+        "exact": 29,
+        "within_one": 41,
+        "mae": 0.84,
+        "correct_categories": 32,
+        "6": {
+          "misses": 9,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.82,
+          "f1": 0.9011
+        },
+        "7": {
+          "misses": 9,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.82,
+          "f1": 0.9011
+        },
+        "8": {
+          "misses": 13,
+          "false_positives": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "carekoala-lora-v3-cautious": {
+        "n": 50,
+        "correct_actions": 20,
+        "exact": 20,
+        "within_one": 31,
+        "mae": 1.26,
+        "correct_categories": 28,
+        "6": {
+          "misses": 18,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.64,
+          "f1": 0.78049
+        },
+        "7": {
+          "misses": 18,
+          "false_positives": 0,
+          "precision": 1.0,
+          "recall": 0.64,
+          "f1": 0.78049
+        },
+        "8": {
+          "misses": 12,
+          "false_positives": 2,
+          "precision": 0.33333,
+          "recall": 0.07692,
+          "f1": 0.125
+        }
+      }
+    }
+  }
+}
