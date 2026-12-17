@@ -590,7 +590,7 @@ function createWindow() {
 
 handle("carekoala:health", async () => ({
   ...(await ensureBackend()),
-  mode: MOCK_MODE ? "mock — trained model OFF" : "trained CareKoala v2",
+  mode: MOCK_MODE ? "mock — trained model OFF" : "CareKoala V5 Protect",
 }));
 handle("carekoala:list-sources", async () => {
   const sources = await desktopCapturer.getSources({

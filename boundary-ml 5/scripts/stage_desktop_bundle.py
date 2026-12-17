@@ -5,11 +5,12 @@ Run with the project virtual environment (same CPython 3.12 as the bundle):
 
 Output: electron-app/staging/engine/ (packaged as resources/engine). Only
 runtime pieces are copied: training packages, datasets, adapters other than
-v2, caches and developer paths stay out of the installer.
+V5 Protect, caches and developer paths stay out of the installer.
 """
 from __future__ import annotations
 
 import compileall
+import hashlib
 import importlib.metadata as metadata
 import os
 import re
@@ -102,7 +103,14 @@ def stage_python(site_packages: Path):
     return dists, notices
 
 
+ADAPTER = 'models/carekoala-lora-v5-protect.gguf'
+ADAPTER_SHA256 = 'e09ccb1af4e458852bc1777ebaa437e00f5af7d82220292de30b7676be038f52'
+
+
 def stage():
+    with (MODEL_ROOT / ADAPTER).open('rb') as adapter:
+        if hashlib.file_digest(adapter, 'sha256').hexdigest() != ADAPTER_SHA256:
+            raise ValueError('The V5 Protect adapter does not match the evaluated checkpoint.')
     if ENGINE.exists():
         shutil.rmtree(ENGINE)
     site_packages = Path(next(p for p in sys.path if p.endswith('site-packages')))
@@ -117,7 +125,7 @@ def stage():
     copy_file(LLAMA / 'LICENSE-LLVM-OpenMP', ENGINE / 'licenses' / 'LLVM-OpenMP-LICENSE.txt')
     copy_file(LLAMA_LICENSE, ENGINE / 'licenses' / 'llama.cpp-LICENSE.txt')
 
-    for relative in ('models/base/Llama-3.2-1B-Instruct-Q4_K_M.gguf', 'models/carekoala-lora-v2.gguf'):
+    for relative in ('models/base/Llama-3.2-1B-Instruct-Q4_K_M.gguf', ADAPTER):
         copy_file(MODEL_ROOT / relative, ENGINE / 'model' / relative, link=True)
 
     for weights in ('craft_mlt_25k.pth', 'english_g2.pth'):

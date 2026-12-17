@@ -2,8 +2,41 @@ import unittest
 from unittest.mock import Mock
 from boundary_ml.trained_model import TrainedModel,parse_score,windows,level
 from boundary_ml.schemas import AnalyzeRequest,Analysis
+from boundary_ml.trained_prompt import normalize_ocr
 
 class TrainedModelTests(unittest.TestCase):
+    def test_protect_adapter_and_model_label(self):
+        from boundary_ml.trained_model import assets, MODEL_NAME
+        from pathlib import Path
+        self.assertEqual(Path(assets()['adapter']).name, 'carekoala-lora-v5-protect.gguf')
+        self.assertIn('V5 Protect', MODEL_NAME)
+        model = TrainedModel()
+        model.score_window = Mock(return_value=(8, 'self_harm'))
+        request = AnalyzeRequest(conversation_id='protect', messages=[
+            {'id': 'M1', 'speaker': 'other', 'text': 'test message'}])
+        result = model.analyze(request)
+        self.assertEqual(result.model, MODEL_NAME)
+        self.assertEqual(result.score, 8)
+        self.assertTrue(result.contact_guardian)
+
+    def test_ocr_normalization_preserves_other_scripts_and_numbers(self):
+        self.assertEqual(normalize_ocr("Ｈｅｌｌｏ wo\u200brld hеllo"), "Hello world hello")
+        for text in ["Привет Россия", "你好世界", "नमस्ते", "10:30 2026", "a b\nc", "👩‍💻"]:
+            self.assertEqual(normalize_ocr(text), text)
+
+    def test_normalization_precedes_windowing_and_preserves_evidence(self):
+        request = AnalyzeRequest(conversation_id="ocr", messages=[
+            {"id": "M1", "speaker": "other", "text": "x" * 520},
+            {"id": "M2", "speaker": "other", "text": "s\u200bample " * 70},
+        ])
+        model = TrainedModel()
+        model.score_window = Mock(side_effect=[(0, "safe"), (6, "harassment")])
+        result = model.analyze(request)
+        self.assertEqual(result.windows, 2)
+        self.assertEqual(model.score_window.call_args.args[0], ("sample " * 70).strip())
+        self.assertEqual(result.concerns[0].evidence_ids, ["M2"])
+        self.assertIn("\u200b", request.messages[1].text)
+
     def test_strict_score_parser(self):
         self.assertEqual(parse_score('10, "category": "self_harm"'),(10,'self_harm'))
         for value in ['11, "category":"safe"','true, "category":"safe"','-1, "category":"safe"','7.5, "category":"safe"','7, "category":"invented"','oops']:

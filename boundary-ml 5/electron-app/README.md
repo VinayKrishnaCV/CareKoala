@@ -1,10 +1,10 @@
 # CareKoala Electron app
 
-Version **0.4.3**. This directory contains the Windows interface, preload APIs, system tray, capture controls, encrypted enrollment, unlock overlay and domain-protection helper. Python workers and the local API live one directory above it.
+Version **0.4.4**. This directory contains the Windows interface, preload APIs, system tray, capture controls, encrypted enrollment, unlock overlay and domain-protection helper. Python workers and the local API live one directory above it.
 
-## Download 0.4.3
+## Download 0.4.4
 
-[Download the Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.3/CareKoala-Setup-0.4.3-x64.exe). It includes the local Python, OCR and model runtime. The Windows installer is not code-signed. [Release notes and checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.3) accompany the packages.
+[Download the Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Setup-0.4.4-x64.exe). It includes the local Python, OCR and model runtime. The Windows installer is not code-signed. [Release notes and checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.4) accompany the packages.
 
 ## Run from source
 
@@ -65,6 +65,6 @@ Sign-in startup is optional and uses the saved verified pairing and monitoring p
 | `domain-protection.js`, `windows/` | Hosts installation, update and removal |
 | `renderer/` | Interface, themes and screen-text review |
 
-Run `npm test`. Version 0.4.2 passed 49 desktop tests, including encrypted channel separation, bounded OCR requests, retries, theme contrast and multi-display focus.
+Run `npm test`. Version 0.4.4 passed 51 desktop tests, including encrypted channel separation, bounded OCR requests, retries, theme contrast and multi-display focus.
 
 See [guardian protocol](GUARDIAN-LOCKDOWN.md), [domain protection](DOMAIN-PROTECTION.md), [Android](../../guardian-android/README.md) and [release notes](../../CHANGELOG.md). `staging/` and `dist/` are generated output; packaging is a separate release step.

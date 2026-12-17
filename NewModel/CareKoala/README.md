@@ -1,8 +1,8 @@
 # CareKoala model and training source
 
-This directory contains the prompt contract, standalone inference tools, LoRA training scripts, export tools and evaluation code for the local screen-text classifier. The PC application uses Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala v2 adapter.
+This directory contains the prompt contract, standalone inference tools, LoRA training scripts, export tools and evaluation code for the local screen-text classifier. The PC application uses Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala V5 Protect adapter.
 
-The current desktop and Guardian apps are version 0.4.3. Android receives encrypted requests and holds guardian keys; it does not run the model. See the [project overview](../../README.md) and [PC model integration](<../../boundary-ml 5/MODEL-INTEGRATION.md>).
+The current desktop and Guardian apps are version 0.4.4. Android receives encrypted requests and holds guardian keys; it does not run the model. See the [project overview](../../README.md) and [PC model integration](<../../boundary-ml 5/MODEL-INTEGRATION.md>).
 
 ## Model contract
 
@@ -30,7 +30,7 @@ Model binaries are excluded from this source publication. Required deployment pa
 
 ```text
 models/base/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-models/carekoala-lora-v2.gguf
+models/carekoala-lora-v5-protect.gguf
 ```
 
 The standard-library downloader retrieves the base GGUF, EasyOCR weights and a platform-specific llama.cpp b11036 runtime with integrity checks:
@@ -39,7 +39,7 @@ The standard-library downloader retrieves the base GGUF, EasyOCR weights and a p
 python engine/download_assets.py
 ```
 
-It does not retrieve the trained adapter. Supply v2 separately before running real inference. For Electron on Windows, use the PC runtime installer or set `CAREKOALA_LLAMA_SERVER` to the matching downloaded executable. The PC guide explains its OCR model path.
+It does not retrieve the trained adapter. Supply V5 Protect separately before running real inference. For Electron on Windows, use the PC runtime installer or set `CAREKOALA_LLAMA_SERVER` to the matching downloaded executable. The PC guide explains its OCR model path.
 
 Keep the adapter separate from the quantized base. Merging and requantizing it is not the tested deployment configuration.
 
@@ -49,11 +49,11 @@ Keep the adapter separate from the quantized base. Merging and requantizing it i
 
 The PC app runs whole-screen capture, OCR and inference sequentially. It releases heavy workers between stages, skips unchanged text and preserves evidence across bounded requests. Personal trigger words can request a check-in independently of the score.
 
-The 0.4.3 apps pair through a QR or one typed code. Guardian supports ten independent people and retains enrollment during theme changes. Its RSA private keys stay in Android Keystore. Successful typed or remote unlocks return an authenticated PC receipt, which removes the matching unlock controls and persists completion across restart. The PC overlay accepts mouse movement and typing without a Start-menu workaround. These features act on model scores; they do not change the prompt or training labels.
+The 0.4.4 apps pair through a QR or one typed code. Guardian supports ten independent people and retains enrollment during theme changes. Its RSA private keys stay in Android Keystore. Successful typed or remote unlocks return an authenticated PC receipt, which removes the matching unlock controls and persists completion across restart. The PC overlay accepts mouse movement and typing without a Start-menu workaround. These features act on model scores; they do not change the prompt or training labels.
 
 ## Training and evaluation
 
-The desktop app still loads v2. The later adapters are experimental.
+The desktop app loads V5 Protect. The Windows installer bundles the adapter. V2 and V3 Balanced remain inputs to the training pipeline.
 
 | Experiment | Evaluation | Test cases |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ The scripts and aggregate reports are public. To rerun training, supply the orig
 
 Synthetic cases contain references to suicide, self-harm and violence. Their labels follow the project rubric and have no independent clinical review.
 
-`training/` contains dataset construction, LoRA training, GGUF export, evaluation and sanity checks. The saved adapter configuration uses rank 16 and alpha 32 on attention and MLP projections in layers 6-15. v2 continues the original adapter with targeted self-injury and harassment examples and is the deployed default; v1 remains a comparison artifact.
+`training/` contains dataset construction, LoRA training, GGUF export, evaluation and sanity checks. The saved adapter configuration uses rank 16 and alpha 32 on attention and MLP projections in layers 6-15. V5 Protect continues V4 Context with additional examples across the two action thresholds.
 
 Use `requirements-train.txt` for training and inspect each script's arguments before execution. Dataset downloads and training are separate from running the app. Keep raw data, checkpoints and credentials out of an application release.
 

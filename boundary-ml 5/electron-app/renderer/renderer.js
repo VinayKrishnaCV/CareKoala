@@ -41,18 +41,30 @@ for (const item of document.querySelectorAll("[data-go]"))
 const messagesContainer = $("messages");
 const analysisContainer = $("analysis");
 
+function updateReviewControls() {
+  const locked = state.busy || state.monitoring;
+  $("analyze-button").disabled =
+    locked || !state.messages.some((message) => message.text.trim());
+  for (const field of messagesContainer.querySelectorAll("textarea, button"))
+    field.disabled = locked;
+}
+
+function clearAnalysis(prompt) {
+  state.analysis = null;
+  hideGuardianRecommendation();
+  operationStatus.hidden = true;
+  analysisContainer.className = "analysis empty";
+  analysisContainer.textContent = prompt;
+}
+
 function setBusy(active, text = "Working locally…") {
   state.busy = active;
   $("busy").hidden = !active || state.monitoring;
   $("busy-text").textContent = text;
-  for (const button of document.querySelectorAll("button"))
+  for (const button of document.querySelectorAll("#page-review button"))
     button.disabled = active;
-  if (!active) {
-    for (const button of document.querySelectorAll("button"))
-      button.disabled = false;
-    $("ocr-button").disabled = !state.imageDataUrl;
-    $("analyze-button").disabled = state.messages.length === 0;
-  }
+  $("ocr-button").disabled = active || !state.imageDataUrl;
+  updateReviewControls();
   $("monitor-stop").disabled = !state.monitoring;
   $("monitor-start").disabled = active || state.monitoring;
   sourceSelect.disabled = active || state.monitoring;
@@ -70,6 +82,8 @@ function setBusy(active, text = "Working locally…") {
 }
 
 function showError(error) {
+  state.analysis = null;
+  hideGuardianRecommendation();
   analysisContainer.className = "analysis";
   analysisContainer.textContent = error?.message || String(error);
   operationStatus.textContent = error?.message || String(error);
@@ -98,10 +112,23 @@ function setImage(dataUrl) {
   state.imageDataUrl = dataUrl;
   preview.src = dataUrl;
   preview.hidden = false;
-  $("ocr-button").disabled = false;
-  analysisContainer.className = "analysis empty";
-  analysisContainer.textContent =
-    "Screenshot ready. Read it locally, then review the text.";
+  $("ocr-button").disabled = state.busy || state.monitoring;
+  state.messages = [];
+  renderMessages();
+  $("ocr-status").textContent = "Screenshot ready for OCR.";
+  clearAnalysis("Read the screenshot to review its text.");
+}
+
+function reviewChanged() {
+  updateReviewControls();
+  const count = state.messages.filter((message) => message.text.trim()).length;
+  $("ocr-status").textContent =
+    count === 1 ? "1 line to review" : `${count} lines to review`;
+  clearAnalysis(
+    count
+      ? "Ready to analyze the reviewed text."
+      : "No readable text. Check the screenshot or run OCR again.",
+  );
 }
 
 function renderMessages() {
@@ -115,6 +142,7 @@ function renderMessages() {
     text.setAttribute("aria-label", `Line ${index + 1}`);
     text.addEventListener("input", () => {
       state.messages[index].text = text.value;
+      reviewChanged();
     });
     const remove = document.createElement("button");
     remove.textContent = "×";
@@ -122,19 +150,22 @@ function renderMessages() {
     remove.addEventListener("click", () => {
       state.messages.splice(index, 1);
       renderMessages();
+      reviewChanged();
     });
     row.append(text, remove);
     messagesContainer.append(row);
   });
-  $("analyze-button").disabled = state.messages.length === 0;
+  updateReviewControls();
 }
 
-function ocrLinesToMessages(result) {
-  return (result.lines || []).map((line, index) => ({
+function applyOcrResult(result) {
+  state.messages = (result.lines || []).map((line, index) => ({
     id: `M${index + 1}`,
     text: line.text,
     confidence: line.confidence,
   }));
+  renderMessages();
+  reviewChanged();
 }
 
 function toApiMessages(messages) {
@@ -152,10 +183,7 @@ async function runOcr() {
   setBusy(true, "Releasing model memory, then reading the screenshot locally…");
   try {
     const result = await window.carekoala.ocrImage(state.imageDataUrl);
-    state.messages = ocrLinesToMessages(result);
-    renderMessages();
-    $("ocr-status").textContent =
-      `${state.messages.length} recognized lines · expand review to correct text`;
+    applyOcrResult(result);
   } catch (error) {
     showError(error);
   } finally {
@@ -164,6 +192,7 @@ async function runOcr() {
 }
 
 function renderAnalysis(result) {
+  operationStatus.hidden = true;
   state.analysis = result;
   analysisContainer.replaceChildren();
   analysisContainer.className = "analysis";
@@ -175,10 +204,11 @@ function renderAnalysis(result) {
   if (Number.isInteger(result.score)) {
     heading.textContent = `Danger score: ${result.score}/10 · ${result.level}`;
     const summary = document.createElement("p");
-    summary.textContent = `Category: ${result.category.replaceAll("_", " ")} · Guardian check-in: ${result.contact_guardian ? "Yes" : "No"} · ${result.windows} text windows. Scores describe screen content, not a diagnosis.`;
+    const checkIn = result.contact_guardian || result.triggerMatches > 0;
+    summary.textContent = `Category: ${result.category.replaceAll("_", " ")} · Guardian check-in: ${checkIn ? "Yes" : "No"} · ${result.windows} text windows. Scores describe screen content, not a diagnosis.`;
     analysisContainer.append(summary);
   }
-  if (!result.concerns.length) {
+  if (!result.concerns.length && !result.triggerMatches) {
     const text = document.createElement("p");
     text.textContent = result.mock
       ? "This is a keyword demo, not a safety assessment. Quit and start CareKoala without -Mock to analyze with the trained model."
@@ -233,6 +263,8 @@ function showGuardianRecommendation(result) {
       ? "CareKoala found a concern in the text you reviewed. You can ask your paired guardian for help."
       : "This text includes something from your personal trigger list. You can ask your paired guardian for help.";
   $("guardian-status").textContent = "";
+  $("guardian-send").disabled = false;
+  $("guardian-dismiss").textContent = "Cancel";
   $("guardian-dialog").hidden = false;
   $("guardian-send").focus();
 }
@@ -303,8 +335,7 @@ function stopMonitoring(
   clearTimeout(state.timer);
   state.timer = null;
   $("monitor-status").textContent = message;
-  $("monitor-stop").disabled = true;
-  $("monitor-start").disabled = state.busy;
+  setBusy(state.busy);
 }
 async function captureCycle() {
   if (!state.monitoring) return;
@@ -315,11 +346,8 @@ async function captureCycle() {
     $("monitor-status").textContent = "Reading locally with OCR…";
     const result = await window.carekoala.ocrImage(state.imageDataUrl);
     if (!state.monitoring) return;
-    state.messages = ocrLinesToMessages(result);
-    renderMessages();
+    applyOcrResult(result);
     setBusy(true, "OCR finished. Preparing local analysis…");
-    $("ocr-status").textContent =
-      `${state.messages.length} recognized lines · expand review to correct text`;
     const lines = toApiMessages(state.messages);
     if (lines.length) {
       $("monitor-status").textContent = "OCR finished. Analyzing locally…";
@@ -333,9 +361,6 @@ async function captureCycle() {
       });
       if (!state.monitoring) return;
       renderAnalysis(result);
-    } else {
-      analysisContainer.textContent =
-        "No readable text found. Try another window or a larger view of the text.";
     }
   } catch (error) {
     stopMonitoring(
@@ -363,14 +388,18 @@ $("monitor-start").addEventListener("click", () => {
   state.monitoring = true;
   captureCycle();
 });
-$("monitor-stop").addEventListener("click", () => {
-  stopMonitoring();
-  setBusy(state.busy);
-});
+$("monitor-stop").addEventListener("click", () => stopMonitoring());
 window.addEventListener("beforeunload", () => stopMonitoring());
 $("upload-button").addEventListener("click", async () => {
-  const value = await window.carekoala.chooseImage();
-  if (value) setImage(value);
+  setBusy(true, "Choosing a screenshot…");
+  try {
+    const value = await window.carekoala.chooseImage();
+    if (value) setImage(value);
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
+  }
 });
 $("ocr-button").addEventListener("click", runOcr);
 $("analyze-button").addEventListener("click", analyze);

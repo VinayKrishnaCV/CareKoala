@@ -1,6 +1,6 @@
 # CareKoala
 
-CareKoala is a Windows screen-safety application with an Android Guardian companion. Its Electron desktop app captures the entire screen, extracts text locally with EasyOCR, and classifies it using Llama-3.2-1B-Instruct Q4_K_M with the trained CareKoala v2 LoRA adapter through llama.cpp. OCR and inference run sequentially on the CPU to reduce simultaneous memory use.
+CareKoala is a Windows screen-safety application with an Android Guardian companion. Its Electron desktop app captures the entire screen, extracts text locally with EasyOCR, and classifies it using Llama-3.2-1B-Instruct Q4_K_M with the trained CareKoala V5 Protect LoRA adapter through llama.cpp. OCR and inference run sequentially on the CPU to reduce simultaneous memory use.
 
 Features include:
 - Automatic monitoring: completion-driven background capture, unchanged-text detection, duplicate-alert suppression, system-tray controls, and optional Windows startup.
@@ -13,11 +13,11 @@ Features include:
 
 Supporting projects include PyTorch, FastAPI, Uvicorn, OpenCV, Pillow, ZXing, and qrcode. Screen content stays on the PC; remote delivery requires connectivity. Scores are not clinical diagnoses.
 
-## Download 0.4.3
+## Download 0.4.4
 
-- [Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.3/CareKoala-Setup-0.4.3-x64.exe)
-- [Android Guardian APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.3/CareKoala-Guardian-0.4.3.apk)
-- [Release notes and SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.3)
+- [Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Setup-0.4.4-x64.exe)
+- [Android Guardian APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Guardian-0.4.4.apk)
+- [Release notes and SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.4)
 
 ## Monitoring
 
@@ -68,7 +68,7 @@ Domain protection is an optional Windows hosts sinkhole using the StevenBlack li
 | `NewModel/CareKoala/` | [Model runtime and training source](NewModel/CareKoala/README.md) |
 | `website/` | [Static download page and release metadata](website/README.md) |
 
-Real inference requires the Q4_K_M Llama base, the trained CareKoala v2 adapter and llama.cpp b11036. The downloader retrieves the base, OCR weights and runtime; the trained adapter must be supplied separately. Missing assets produce an error rather than an untrained or fabricated safe result.
+Real inference requires the Q4_K_M Llama base, the trained CareKoala V5 Protect adapter and llama.cpp b11036. The downloader retrieves the base, OCR weights and runtime; the trained adapter must be supplied separately. Missing assets produce an error rather than an untrained or fabricated safe result.
 
 ## Privacy and security
 
@@ -80,6 +80,8 @@ The overlay is application-level protection, not an OS kiosk. Windows security c
 
 ## Validation and releases
 
-Version 0.4.2 passed 49 desktop tests, 15 Android tests and Android lint. Device checks covered overlay mouse/keyboard input, encrypted unlock confirmation, phone restart and isolation between people. These checks do not establish model accuracy or guaranteed delivery under every Android battery policy.
+Version 0.4.4 passed 33 backend tests, 51 desktop tests, 15 Android tests and Android lint. The packaged Windows workers ran offline OCR and scored samples in all three action bands. See the [V5 Protect evaluation](NewModel/CareKoala/training/reports/V5-COMPARISON.md) for missed alerts and false lockdowns.
+
+Earlier 0.4.2 device checks covered overlay mouse/keyboard input, encrypted unlock confirmation, phone restart and isolation between people. These checks do not establish model accuracy or guaranteed delivery under every Android battery policy.
 
 See [CHANGELOG.md](CHANGELOG.md) for this version's changes. Packaging an installer or APK is a separate release step. Third-party terms remain applicable; the model integration is Built with Llama.

@@ -1,4 +1,4 @@
-"""CareKoala v2 GGUF inference. CPU-only; one short-lived server per analysis."""
+"""CareKoala V5 Protect GGUF inference. CPU-only; one short-lived server per analysis."""
 import json
 import os
 import socket
@@ -6,13 +6,14 @@ import subprocess
 import time
 import urllib.request
 from pathlib import Path
-from .trained_prompt import build_prompt, ANSWER_PREFIX, CATEGORIES, MAX_TEXT_CHARS
+from .trained_prompt import build_prompt, normalize_ocr, ANSWER_PREFIX, CATEGORIES, MAX_TEXT_CHARS
 from .schemas import Analysis, AnalyzeRequest, Concern
 
 ROOT=Path(__file__).resolve().parents[1]
 MODEL_ROOT=Path(os.getenv('CAREKOALA_MODEL_ROOT',str(ROOT.parent/'NewModel'/'CareKoala')))
 BASE=MODEL_ROOT/'models'/'base'/'Llama-3.2-1B-Instruct-Q4_K_M.gguf'
-LORA=MODEL_ROOT/'models'/'carekoala-lora-v2.gguf'
+MODEL_NAME = 'CareKoala Llama-3.2-1B Q4_K_M + LoRA V5 Protect'
+LORA = MODEL_ROOT / 'models' / 'carekoala-lora-v5-protect.gguf'
 
 def server_path():
     configured=os.getenv('CAREKOALA_LLAMA_SERVER')
@@ -93,18 +94,20 @@ class TrainedModel:
         return parse_score(result['content'])
 
     def analyze(self,request:AnalyzeRequest):
-        text='\n'.join(message.text for message in request.messages)
+        messages = [(message.id, normalize_ocr(message.text)) for message in request.messages]
+        text = '\n'.join(content for _, content in messages)
         chunks=windows(text)
         if not chunks:raise ValueError('No screen text to score')
         results=[(self.score_window(chunk),chunk) for chunk in chunks]
         (score,category),excerpt=max(results,key=lambda item:item[0][0])
         # OCR speaker estimates/boundaries are not part of this model's training prompt.
-        evidence=[m.id for m in request.messages if m.text in excerpt or excerpt in m.text or
-                  any(line and line in m.text for line in excerpt.splitlines())][:12]
+        evidence = [identifier for identifier, content in messages
+                    if content in excerpt or excerpt in content or
+                    any(line and line in content for line in excerpt.splitlines())][:12]
         concerns=[]
         if score>=6:
             concerns=[Concern(type=category,evidence_ids=evidence or [request.messages[0].id],
                        explanation=f'The trained model rated this screen text {score}/10 ({category.replace("_"," ")}). A guardian check-in is recommended.')]
         return Analysis(status='concern_detected' if score>=6 else 'no_clear_concern',concerns=concerns,
             score=score,category=category,level=level(score),contact_guardian=score>=6,
-            windows=len(chunks),model='CareKoala Llama-3.2-1B Q4_K_M + LoRA v2')
+            windows=len(chunks),model=MODEL_NAME)

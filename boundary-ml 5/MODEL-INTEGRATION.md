@@ -1,6 +1,6 @@
 # PC model integration
 
-The deployed runtime uses Llama-3.2-1B-Instruct Q4_K_M plus the separate CareKoala v2 LoRA GGUF. It does not fall back to Qwen or to an untrained base model.
+The deployed runtime uses Llama-3.2-1B-Instruct Q4_K_M plus the separate CareKoala V5 Protect LoRA GGUF. It does not fall back to Qwen or to an untrained base model.
 
 ## Assets
 
@@ -8,13 +8,15 @@ Relative to the repository root:
 
 ```text
 NewModel/CareKoala/models/base/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-NewModel/CareKoala/models/carekoala-lora-v2.gguf
+NewModel/CareKoala/models/carekoala-lora-v5-protect.gguf
 boundary-ml 5/runtime/llama-b11036/llama-server.exe
 ```
 
 Model weights are not tracked in the source publication. The asset downloader retrieves the base but not the trained adapter. `scripts/install_model_runtime.ps1` installs the pinned Windows CPU runtime with SHA-256 verification.
 
 Set `CAREKOALA_MODEL_ROOT` or `CAREKOALA_LLAMA_SERVER` to use assets stored elsewhere. Keep the base and adapter separate; do not merge and requantize them as a replacement for the tested deployment.
+
+The Windows bundle step checks the V5 Protect adapter against SHA-256 `e09ccb1af4e458852bc1777ebaa437e00f5af7d82220292de30b7676be038f52`. The [evaluation report](../NewModel/CareKoala/training/reports/V5-COMPARISON.md) lists errors at both thresholds.
 
 ## Prompt, windows and policy
 

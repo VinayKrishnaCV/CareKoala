@@ -1,8 +1,8 @@
 # CareKoala PC application
 
-Electron provides the Windows interface, tray, screen capture, guardian connection and unlock overlay. A Python API on `127.0.0.1:8765` runs local workers. EasyOCR extracts text; Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala v2 LoRA adapter scores it.
+Electron provides the Windows interface, tray, screen capture, guardian connection and unlock overlay. A Python API on `127.0.0.1:8765` runs local workers. EasyOCR extracts text; Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala V5 Protect LoRA adapter scores it.
 
-Version **0.4.2** includes one-code QR pairing, multiple-person Guardian support, persistent themes, personal trigger words, optional startup and hosts-based domain blocking. This version also confirms successful unlocks back to Android and fixes mouse input when lockdown opens. See the [release notes](../CHANGELOG.md).
+Version **0.4.4** includes one-code QR pairing, multiple-person Guardian support, persistent themes, personal trigger words, optional startup and hosts-based domain blocking. This version also confirms successful unlocks back to Android and fixes mouse input when lockdown opens. See the [release notes](../CHANGELOG.md).
 
 ## Requirements and installation
 
@@ -32,7 +32,7 @@ Supply these files before starting real inference:
 
 ```text
 NewModel/CareKoala/models/base/Llama-3.2-1B-Instruct-Q4_K_M.gguf
-NewModel/CareKoala/models/carekoala-lora-v2.gguf
+NewModel/CareKoala/models/carekoala-lora-v5-protect.gguf
 ```
 
 The downloader does not retrieve the trained adapter. Model weights are not tracked in this source publication. Keep the adapter separate from the base; do not merge and requantize it as a replacement for the tested configuration.

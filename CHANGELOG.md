@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.4.4 - 2026-12-17
+
+The Windows app now uses V5 Protect. The installer includes the adapter, Llama 3.2 1B base and offline EasyOCR models. The check-in threshold stays at 6 and the lockdown threshold stays at 8.
+
+On the 1,017-example benchmark, V5 Protect missed 34 lockdowns compared with 38 for V4 Context. False lockdowns increased from 22 to 25. Compared with v2, the previous desktop default, missed lockdowns fell from 37 to 34 and false lockdowns rose from 19 to 25. These are model tests on labeled text. Real screens can produce different results. See the [V5 comparison](NewModel/CareKoala/training/reports/V5-COMPARISON.md).
+
+The PC normalizes selected OCR lookalikes and clears stale results when reviewed text changes. Guardian for Android uses version code 14 and retains the existing signing certificate and pairing protocol. The Windows installer is unsigned. Check both downloads against SHA256SUMS.txt.
+
 ## 0.4.3 - 2026-12-16
 
 ### Real Mode

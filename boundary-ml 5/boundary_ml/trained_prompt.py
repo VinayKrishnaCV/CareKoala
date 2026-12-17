@@ -5,6 +5,21 @@ model sees text formatted differently from what it learned on.
 """
 import json
 import re
+import unicodedata
+
+
+def normalize_ocr(text: str) -> str:
+    """Restore visually equivalent Latin words without changing non-Latin prose."""
+    if text.isascii():
+        return text
+    text = re.sub(r"[Ａ-Ｚａ-ｚ]", lambda m: unicodedata.normalize("NFKC", m[0]), text)
+    text = re.sub(r"(?<=[A-Za-z])[\u200b\u2060\ufeff\u00ad]+(?=[A-Za-z])", "", text)
+    lookalikes = str.maketrans("аеорсхуі", "aeopcxyi")
+    return re.sub(
+        r"\b[A-Za-zаеорсхуі]+\b",
+        lambda m: m[0].translate(lookalikes) if re.search("[A-Za-z]", m[0]) else m[0],
+        text,
+    )
 
 CATEGORIES = ["safe", "distress", "self_harm", "harassment", "hate_speech", "violence"]
 

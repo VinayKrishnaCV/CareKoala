@@ -11,6 +11,7 @@ import signal
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from .trained_model import MODEL_NAME
 from .guardian import GuardianTransport, create_alert
 from .schemas import Analysis, AnalyzeRequest, Concern, GuardianAlertRequest
 
@@ -59,7 +60,7 @@ def health() -> dict[str, str | bool]:
         "status": "ok",
         "mode": "mock" if os.getenv("CAREKOALA_MOCK") == "1" else "model",
         "model_loaded": analysis_lock.locked(),
-        "model": "CareKoala Llama-3.2-1B Q4_K_M + LoRA v2",
+        "model": MODEL_NAME,
     }
 
 

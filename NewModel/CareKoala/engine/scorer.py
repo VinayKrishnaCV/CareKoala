@@ -20,7 +20,7 @@ from prompt import ANSWER_PREFIX, MAX_TEXT_CHARS, build_prompt, parse_answer
 ENGINE_DIR = Path(__file__).resolve().parent
 ROOT = ENGINE_DIR.parent
 DEFAULT_BASE = ROOT / "models" / "base" / "Llama-3.2-1B-Instruct-Q4_K_M.gguf"
-DEFAULT_LORA = ROOT / "models" / "carekoala-lora-v2.gguf"  # v1: models/carekoala-lora.gguf
+DEFAULT_LORA = ROOT / "models" / "carekoala-lora-v5-protect.gguf"  # v1: models/carekoala-lora.gguf
 BOS = "<|begin_of_text|>"  # llama-server adds BOS itself
 
 
