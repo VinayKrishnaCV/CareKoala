@@ -2,7 +2,7 @@
 
 Electron provides the Windows interface, tray, screen capture, guardian connection and unlock overlay. A Python API on `127.0.0.1:8765` runs local workers. EasyOCR extracts text; Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala V5 Protect LoRA adapter scores it.
 
-Version **0.4.4** includes one-code QR pairing, multiple-person Guardian support, persistent themes, personal trigger words, optional startup and hosts-based domain blocking. This version also confirms successful unlocks back to Android and fixes mouse input when lockdown opens. See the [release notes](../CHANGELOG.md).
+Version **0.4.5** includes one-code QR pairing, multiple-person Guardian support, persistent themes, personal trigger words, optional startup and hosts-based domain blocking. The new setup guide walks through the first alert. Monitoring details show OCR and scoring times. See the [release notes](../CHANGELOG.md).
 
 ## Requirements and installation
 
@@ -67,11 +67,15 @@ Quit the old instance from the tray before restarting after source edits. Closin
 
 ## Pair and test
 
+The PC app opens a three-step guide on first use. Choose **Setup guide** in the header to replay it. **Skip guide** leaves monitoring off on a new installation. Existing pairings open directly to Overview.
+
 1. Install the custom [Android Guardian](../guardian-android/README.md).
 2. On the PC's **Guardian** page, name the person or PC and create a QR/code.
 3. On Android, choose **Add person**, then scan the QR or enter the single `CK2-` code.
 4. Approve the guardian name on the PC within the ten-minute invitation window.
-5. Allow phone notifications, send a test notification, then test the overlay.
+5. Allow notifications on Android. On the PC, choose **Guardian → Send test notification**. Ask the guardian to confirm it arrived before choosing **Overview → Start real mode**.
+
+**Guardian → Test guardian unlock → Test lockdown** pauses the PC. Only run this separate test when the guardian is available to unlock it.
 
 Scanning and typing perform the same enrollment. Alert encryption and public-key setup are exchanged together. Guardian keeps up to ten people independent.
 
@@ -91,7 +95,11 @@ Personal trigger words match whole words or phrases while ignoring case, punctua
 
 Manual review captures a selected screen/window or loads an image, then lets the user correct OCR before analysis. Its periodic capture controls are separate from real mode. Sending a guardian message from manual review requires a click.
 
-Requests are bounded to 40 messages and 20,000 text characters. Electron splits larger OCR results without dropping late evidence. The model scores all windows of at most 520 characters; the highest score determines the result. Invalid inference and missing assets are errors, never safe scores.
+Individual requests accept up to 40 messages and 20,000 text characters. Electron splits larger OCR results into overlapping segments of at most 40 messages and 6,000 characters. The highest score across all 520-character windows determines the action. Analysis stops with an error if a segment fails.
+
+The desktop app checks for `screen_batches` in the local health response. When available, `POST /analyze/screen` groups up to four segments from one capture into a single worker. Identical windows share scores only within that group. The worker exits before OCR resumes. Older compatible servers still receive individual requests.
+
+Run `.\.venv\Scripts\python.exe scripts\benchmark_screen.py` from this directory to compare the two paths with 71 synthetic lines. The benchmark checks for identical analysis results in both execution orders and never contacts a guardian.
 
 ## Unlock, persistence and appearance
 

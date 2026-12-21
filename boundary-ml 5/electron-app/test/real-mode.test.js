@@ -1,6 +1,80 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {AutoMode}=require('../auto-mode');
+const {AutoMode, screenDigest}=require('../auto-mode');
+
+test('unchanged displays skip OCR until a display or personal trigger changes', async () => {
+  const frames = [
+    ['a', 'bc'], ['a', 'bc'], ['a', 'bc'], ['ab', 'c'], ['ab', 'c'], ['ab', 'd'],
+  ];
+  let index = 0, reads = 0, checks = 0, alerts = 0;
+  const list = [];
+  const auto = new AutoMode({
+    capture: async () => {
+      if (index === 2) list.push('bc');
+      if (index === frames.length) { auto.stop(); return []; }
+      return frames[index++];
+    },
+    frameKey: images => screenDigest(images, list),
+    ocr: async image => { reads++; return {lines: [{text: image}]}; },
+    hash: text => text,
+    triggers: rows => list.filter(word => rows.some(row => row.text === word)),
+    decide: async () => { checks++; return false; },
+    alert: async () => { alerts++; return 'published'; },
+  });
+  auto.start();
+  await auto.pending;
+  assert.equal(auto.snapshot().error, null);
+  assert.equal(auto.cycles, 6);
+  assert.equal(reads, 8);
+  assert.equal(checks, 4);
+  assert.equal(alerts, 1);
+  assert.equal(auto.snapshot().triggered, false);
+});
+
+test('incomplete OCR and unavailable decisions retry on identical frames', async () => {
+  let captures = 0, checks = 0, reads = 0;
+  const auto = new AutoMode({
+    capture: async () => {
+      if (++captures === 5) auto.stop();
+      return ['one', 'two'];
+    },
+    frameKey: screenDigest,
+    ocr: async image => {
+      reads++;
+      return {lines: [{text: image === 'two' && captures === 1 ? '' : image}]};
+    },
+    hash: text => text,
+    decide: async () => ++checks === 2 ? null : false,
+  });
+  auto.start();
+  await auto.pending;
+  assert.equal(auto.snapshot().error, null);
+  assert.equal(reads, 6);
+  assert.equal(checks, 3);
+  assert.equal(auto.snapshot().decision, false);
+});
+
+test('stop cancels the idle wait and restarting reads the screen again', async () => {
+  let reads = 0;
+  const auto = new AutoMode({
+    capture: async () => ['stationary'],
+    frameKey: screenDigest,
+    hash: text => text,
+    ocr: async () => { reads++; return {lines: [{text: 'test'}]}; },
+    decide: async () => false,
+    changed: ({status}) => {
+      if (status === 'Screen unchanged') setImmediate(() => auto.stop());
+    },
+  });
+  for (let i = 1; i <= 2; i++) {
+    auto.start();
+    await auto.pending;
+    assert.equal(auto.status, 'Stopped');
+    assert.equal(auto.cycles, 2);
+    assert.equal(reads, i);
+    assert.equal(auto.wake, null);
+  }
+});
 test('changing trigger matches on stationary text refreshes the check-in decision', async () => {
   const matches = [false, true, true, false];
   let cycle = -1;

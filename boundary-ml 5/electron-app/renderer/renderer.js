@@ -1,5 +1,6 @@
 const state = {
   sources: [],
+  loadingSources: false,
   imageDataUrl: null,
   messages: [],
   analysis: null,
@@ -21,6 +22,7 @@ const sourceSelect = $("source-select");
 const preview = $("preview");
 
 function changePage(name) {
+  if (name === "review" && !state.sources.length && !state.busy) loadSources();
   const navigation = document.querySelector(`[data-page="${name}"]`);
   $("page-label").textContent = navigation
     ? navigation.textContent.trim()
@@ -30,8 +32,10 @@ function changePage(name) {
   for (const item of document.querySelectorAll("[data-page]")) {
     const selected = item.dataset.page === name;
     item.classList.toggle("selected", selected);
-    item.setAttribute("aria-selected", String(selected));
+    if (selected) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
   }
+  $("page-label").focus({preventScroll: true});
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 for (const item of document.querySelectorAll("[data-page]"))
@@ -49,7 +53,47 @@ function updateReviewControls() {
     field.disabled = locked;
 }
 
+function clearSourceMarkers() {
+  for (const row of messagesContainer.querySelectorAll(".score-source")) {
+    row.classList.remove("score-source");
+    row.querySelector("textarea").removeAttribute("aria-description");
+  }
+}
+
+function reviewSources(ids) {
+  const lines = new Set();
+  for (const id of ids) {
+    const match = /^M([1-9]\d*)(?:\.\d+)?$/.exec(id);
+    if (match && Number(match[1]) <= state.messages.length)
+      lines.add(Number(match[1]));
+  }
+  if (!lines.size) return null;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "evidence";
+  button.setAttribute("aria-controls", "review-details");
+  button.textContent = lines.size === 1
+    ? `Review line ${[...lines][0]}`
+    : `Review ${lines.size} lines from this result`;
+  button.addEventListener("click", () => {
+    clearSourceMarkers();
+    $("review-details").open = true;
+    let first;
+    for (const number of lines) {
+      const row = messagesContainer.children[number - 1];
+      row.classList.add("score-source");
+      const field = row.querySelector("textarea");
+      field.setAttribute("aria-description", "Included in this result");
+      first ??= field;
+    }
+    first.focus({ preventScroll: true });
+    first.scrollIntoView({ block: "center" });
+  });
+  return button;
+}
+
 function clearAnalysis(prompt) {
+  clearSourceMarkers();
   state.analysis = null;
   hideGuardianRecommendation();
   operationStatus.hidden = true;
@@ -66,8 +110,7 @@ function setBusy(active, text = "Working locally…") {
   $("ocr-button").disabled = active || !state.imageDataUrl;
   updateReviewControls();
   $("monitor-stop").disabled = !state.monitoring;
-  $("monitor-start").disabled = active || state.monitoring;
-  sourceSelect.disabled = active || state.monitoring;
+  updateSourceControls();
   if (state.monitoring) {
     for (const id of [
       "capture-button",
@@ -82,6 +125,7 @@ function setBusy(active, text = "Working locally…") {
 }
 
 function showError(error) {
+  clearSourceMarkers();
   state.analysis = null;
   hideGuardianRecommendation();
   analysisContainer.className = "analysis";
@@ -90,7 +134,21 @@ function showError(error) {
   operationStatus.hidden = false;
 }
 
+function updateSourceControls() {
+  const pending = state.busy || state.monitoring || state.loadingSources;
+  $("refresh-sources").disabled = pending;
+  sourceSelect.disabled = pending || !state.sources.length;
+  const disabled = sourceSelect.disabled || sourceSelect.selectedIndex < 0;
+  $("monitor-start").disabled = disabled;
+  $("capture-button").disabled = disabled;
+}
+sourceSelect.addEventListener("change", updateSourceControls);
+
 async function loadSources() {
+  if (state.loadingSources || state.monitoring) return;
+  const selected = state.sources[sourceSelect.selectedIndex]?.id;
+  state.loadingSources = true;
+  updateSourceControls();
   try {
     const sources = await window.carekoala.listSources();
     state.sources = sources;
@@ -102,9 +160,19 @@ async function loadSources() {
         return option;
       }),
     );
+    if (selected) {
+      sourceSelect.selectedIndex = sources.findIndex(source => source.id === selected);
+      if (sourceSelect.selectedIndex < 0)
+        showError(new Error("That window closed. Select a screen or window again."));
+    }
+    if (!sources.length) sourceSelect.replaceChildren(new Option("No screens or windows available"));
   } catch (error) {
+    state.sources = [];
     sourceSelect.innerHTML = "<option>Screen permission required</option>";
     showError(error);
+  } finally {
+    state.loadingSources = false;
+    updateSourceControls();
   }
 }
 
@@ -192,6 +260,7 @@ async function runOcr() {
 }
 
 function renderAnalysis(result) {
+  clearSourceMarkers();
   operationStatus.hidden = true;
   state.analysis = result;
   analysisContainer.replaceChildren();
@@ -239,10 +308,9 @@ function renderAnalysis(result) {
     title.textContent = concern.type.replaceAll("_", " ");
     const explanation = document.createElement("span");
     explanation.textContent = concern.explanation;
-    const evidence = document.createElement("div");
-    evidence.className = "evidence";
-    evidence.textContent = `Evidence: ${concern.evidence_ids.join(", ")}`;
-    card.append(title, explanation, evidence);
+    card.append(title, explanation);
+    const review = reviewSources(concern.evidence_ids);
+    if (review) card.append(review);
     analysisContainer.append(card);
   }
   if (result.clarifying_question) {
@@ -317,7 +385,7 @@ async function captureFresh(sourceId) {
   setImage(image);
 }
 $("capture-button").addEventListener("click", async () => {
-  const source = state.sources[Number(sourceSelect.value)];
+  const source = state.sources[sourceSelect.selectedIndex];
   if (!source) return;
   setBusy(true, "Taking a fresh screenshot…");
   try {
@@ -379,7 +447,7 @@ async function captureCycle() {
 }
 $("monitor-start").addEventListener("click", () => {
   if (state.busy || state.monitoring) return;
-  const source = state.sources[Number(sourceSelect.value)];
+  const source = state.sources[sourceSelect.selectedIndex];
   if (!source) {
     showError(new Error("Select a screen or window first."));
     return;
@@ -412,7 +480,7 @@ $("guardian-dismiss").addEventListener("click", hideGuardianRecommendation);
   } catch (error) {
     showError(error);
   }
-  await loadSources();
+  updateSourceControls();
 })();
 
 $("guardian-test-send").addEventListener("click", async () => {
@@ -423,7 +491,7 @@ $("guardian-test-send").addEventListener("click", async () => {
   try {
     await window.carekoala.sendTestWarning();
     $("guardian-test-status").textContent =
-      "Encrypted test warning published to ntfy.sh. Check your Android notification; receipt is not yet confirmed.";
+      "Test published to ntfy.sh. Ask your guardian to confirm it arrived on their phone.";
   } catch (error) {
     $("guardian-test-status").textContent =
       error.message || "Test warning could not be sent.";
@@ -434,8 +502,18 @@ $("guardian-test-send").addEventListener("click", async () => {
 });
 function renderRealStatus(value) {
   if (!value) return;
+  $("monitor-heading").textContent = value.running
+    ? "Monitoring all screens"
+    : state.guardianReady ? "Monitoring is off" : "Set up screen monitoring";
+  $("monitor-caption").textContent = value.running
+    ? "Real mode checks text on this PC and alerts your guardian when needed."
+    : state.guardianReady
+      ? "Real mode checks all screens in the background. Test alerts with your guardian before starting."
+      : "Pair an Android phone for guardian alerts, or check a screenshot without pairing.";
+  $("real-stop").hidden = !value.running;
+  $("real-start").hidden = !!value.running;
   $("real-status").textContent =
-    value.status +
+    (value.status === "Stopped" ? "" : value.status || "") +
     (Number.isInteger(value.score)
       ? ` · Score: ${value.score}/10 (${value.level}, ${value.category.replaceAll("_", " ")})`
       : "") +
@@ -448,8 +526,19 @@ function renderRealStatus(value) {
   $("real-start").disabled = value.running;
 
   const details = $("real-progress");
-  if (details)
-    details.textContent = `Completed cycles: ${value.cycles || 0} · OCR items: ${value.recognizedItems ?? "waiting"} · Last model check: ${value.lastCheck ? new Date(value.lastCheck).toLocaleTimeString() : "not yet"} · Last alert published: ${value.lastPublication ? new Date(value.lastPublication).toLocaleTimeString() : "none"}. Publication does not confirm phone receipt.`;
+  if (details) {
+    const seconds = ms => Number.isFinite(ms) ? (ms / 1000).toFixed(1) + " s" : "pending";
+    details.textContent = [
+      `${value.cycles || 0} cycles completed`,
+      `${value.skippedOcr || 0} unchanged captures skipped`,
+      `Last OCR run ${seconds(value.lastOcrMs)} (${value.recognizedItems ?? "—"} lines)`,
+      `Last model run ${seconds(value.lastInferenceMs)}`,
+      value.lastCheck ? "Last checked at " + new Date(value.lastCheck).toLocaleTimeString() : "No completed check",
+      value.lastPublication
+        ? "Alert published at " + new Date(value.lastPublication).toLocaleTimeString() + ". Phone receipt unconfirmed."
+        : "No alert published this session",
+    ].join(" · ");
+  }
 }
 async function refreshSettings() {
   const value = await window.carekoala.settings();
@@ -459,7 +548,7 @@ async function refreshSettings() {
     ? "Keys configured. Your guardian phone receives encrypted check-ins while its receiver is enabled."
     : value.paired
       ? "Alert pairing is saved. Complete guardian unlock setup using the single-code flow."
-      : "Connect your guardian using one QR code or single code.";
+      : "Pair a phone to enable alerts and guardian unlock.";
   $("pair-badge").textContent = state.guardianReady
     ? "Connected"
     : value.paired
@@ -470,20 +559,24 @@ async function refreshSettings() {
   $("guardian-name").textContent = value.guardianName || "Your guardian";
   $("guardian-summary").textContent = state.guardianReady
     ? `${value.guardianName || "Your guardian"} is paired for private alerts and guardian unlock.`
-    : "No guardian paired.";
+    : value.paired ? "Finish setting up guardian unlock." : "No guardian paired.";
+  $("pair-title").textContent = state.guardianReady ? "Replace guardian" : "Connect a guardian";
+  $("delivery-test").hidden = !value.paired;
+  $("lockdown-test").hidden = !state.guardianReady;
   $("real-start").textContent = state.guardianReady
     ? "Start real mode"
-    : "Configure guardian";
+    : "Pair guardian";
   if (!$("pair-user-name").value)
     $("pair-user-name").value = value.userName || "";
   $("pair-fingerprint").textContent = value.fingerprint
     ? `Fingerprint: ${value.fingerprint}`
     : "";
-  renderRealStatus(value.auto);
+  renderRealStatus(value.auto ?? { running: false, status: "Stopped" });
   $("rsa-status").textContent = value.guardianRsa
     ? "Guardian public key saved · " + value.guardianRsa
     : "Guardian public key required for lockdown protection.";
   renderTriggers(value.triggers);
+  return value;
 }
 
 function renderTriggers(list) {
@@ -546,11 +639,13 @@ $("trigger-input").addEventListener("keydown", (event) => {
     addTrigger();
   }
 });
-const realAction = (fn) => async () => {
+const realAction = (fn) => async (event) => {
+  const feedback = event.currentTarget.closest("details, .panel")?.querySelector(".action-error");
+  if (feedback) feedback.textContent = "";
   try {
     await fn();
   } catch (error) {
-    $("real-status").textContent = error.message;
+    (feedback || $("real-status")).textContent = error.message;
   }
 };
 $("real-start").addEventListener(
@@ -610,9 +705,17 @@ $("pair-forget").addEventListener(
     await refreshSettings();
   }),
 );
+const offerGuide = setupGuide(() => {
+  changePage("guardian");
+  if (state.guardianReady) $("guardian-test-send").focus();
+  else $("pair-user-name").focus();
+});
 window.carekoala.onAutoStatus(renderRealStatus);
-refreshSettings().catch((error) => {
+const initialSettings = refreshSettings().catch((error) => {
+  $("monitor-caption").textContent = "Could not load saved settings.";
   $("real-status").textContent = error.message;
+  $("pair-status").textContent = error.message;
+  $("pair-badge").textContent = "Unavailable";
 });
 
 $("rsa-import").addEventListener("click", async () => {
@@ -702,7 +805,10 @@ function renderPairing(value) {
     );
   state.shownPairingPhase = value.phase;
   if (value.phase === "complete")
-    refreshSettings().catch((e) => {
+    refreshSettings().then(() => {
+      if (!$("page-guardian").hidden && !$("guide").open && state.guardianReady)
+        $("guardian-test-send").focus();
+    }).catch((e) => {
       $("pairing-message").textContent = e.message;
     });
 }
@@ -713,6 +819,7 @@ async function pairingAction(action) {
     renderPairing(await action());
   } catch (e) {
     $("pairing-message").textContent = e.message;
+    $("pairing-message").scrollIntoView({block: "nearest"});
   } finally {
     for (const id of ["pairing-start", "pairing-approve", "pairing-cancel"])
       $(id).disabled = false;
@@ -749,9 +856,16 @@ $("pairing-copy").addEventListener("click", async () => {
   }
 });
 window.carekoala.onPairingState(renderPairing);
-window.carekoala
+const initialPairing = window.carekoala
   .pairingStatus()
-  .then(renderPairing)
+  .then((pairing) => {
+    renderPairing(pairing);
+    return pairing;
+  })
   .catch((e) => {
     $("pairing-message").textContent = e.message;
   });
+Promise.all([initialSettings, initialPairing]).then(([settings, pairing]) => {
+  if (!state.guardianReady && !state.busy && !state.shownInvitation && $("real-stop").hidden)
+    offerGuide(settings, pairing);
+});

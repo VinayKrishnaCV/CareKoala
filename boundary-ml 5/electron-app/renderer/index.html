@@ -14,25 +14,26 @@
   <body>
     <aside class="rail">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">C</span
-        ><span>CareKoala</span>
+        <img src="guide_pc.svg" width="48" height="40" alt="" />
+        <span>CareKoala</span>
       </div>
       <nav aria-label="Main navigation">
-        <button class="nav-item selected" data-page="home" aria-selected="true">
-          <span aria-hidden="true">◉</span> Overview</button
-        ><button class="nav-item" data-page="guardian" aria-selected="false">
-          <span aria-hidden="true">♡</span> Guardian</button
-        ><button class="nav-item" data-page="protection" aria-selected="false">
-          <span aria-hidden="true">◇</span> Protection</button
-        ><button class="nav-item" data-page="review" aria-selected="false">
-          <span aria-hidden="true">▤</span> Check screen text
+        <button class="nav-item selected" data-page="home" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10h-6v-7H9v7H3Z"/></svg> Overview</button
+        ><button class="nav-item" data-page="guardian">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2Z"/></svg> Guardian</button
+        ><button class="nav-item" data-page="protection">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6 12 3l8 3v5q0 6-8 10-8-4-8-10ZM8 12l3 3 5-6"/></svg> Protection</button
+        ><button class="nav-item" data-page="review">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h10M7 12h6"/></svg> Check screen text
         </button>
       </nav>
     </aside>
     <div class="app">
       <header class="app-bar">
-        <span id="page-label">Overview</span
-        ><button
+        <h1 id="page-label" tabindex="-1">Overview</h1>
+        <button id="guide-open" class="text-button" aria-haspopup="dialog">Setup guide</button>
+        <button
           id="theme-toggle"
           class="icon-button"
           type="button"
@@ -72,18 +73,20 @@
       <p id="operation-status" class="operation-error" role="alert" hidden></p>
       <main>
         <section id="page-home" class="page" aria-label="Overview">
-          <section class="panel monitoring-controls">
+          <section class="monitoring-controls">
             <div class="monitoring-actions">
+              <h2 id="monitor-heading">Screen monitoring</h2>
+              <p id="monitor-caption">Checking saved settings…</p>
               <div class="actions">
-                <button id="real-start">Start real mode</button
-                ><button id="real-stop" class="secondary">
+                <button id="real-start" disabled>Start real mode</button>
+                <button id="real-stop" hidden>
                   Pause monitoring
                 </button>
+                <button data-go="review" class="secondary">Check a screenshot</button>
               </div>
-              <p id="real-status" class="supporting" role="status">
-                Real mode stopped
-              </p>
+              <p id="real-status" class="supporting" role="status"></p>
             </div>
+            <img src="guide_pc.svg" width="224" height="168" alt="" />
           </section>
           <div class="settings-rows">
             <section class="panel">
@@ -94,6 +97,7 @@
               </button>
             </section>
             <section class="panel">
+              <h2>Protection</h2>
               <p>Trigger words, domain blocking and startup settings.</p>
               <button class="secondary" data-go="protection">
                 Protection settings
@@ -101,20 +105,20 @@
             </section>
           </div>
           <section class="panel">
-            <h2>Score policy</h2>
+            <h2>How real mode responds</h2>
             <div class="policy-grid">
               <div>
                 <span class="score-chip">0–5</span>
-                <p>No automatic check-in.</p>
+                <p>No score-based alert.</p>
               </div>
               <div>
                 <span class="score-chip tonal">6–7</span>
-                <p>Your guardian gets an encrypted notification.</p>
+                <p>Send an encrypted alert to your guardian.</p>
               </div>
               <div>
                 <span class="score-chip alert">8–10</span>
                 <p>
-                  A guardian unlock screen pauses the PC until you check in.
+                  Alert your guardian and pause the PC until they unlock it.
                 </p>
               </div>
             </div>
@@ -143,12 +147,26 @@
             </div>
             <span class="status neutral" id="pair-badge">Checking</span>
           </section>
+          <section class="panel" id="delivery-test" hidden>
+            <h2>Connection tests</h2>
+            <p>Allow notifications on the phone. Send a test and ask your guardian to confirm it arrived before starting real mode.</p>
+            <div class="actions">
+              <button id="guardian-test-send">Send test notification</button>
+              <button class="secondary" data-go="home">Go to overview</button>
+            </div>
+            <p id="guardian-test-status" role="status" aria-live="polite"></p>
+            <details id="lockdown-test">
+              <summary>Test guardian unlock</summary>
+              <p>This pauses the PC. Have your guardian ready to unlock it from their phone or read you the one-time key. Windows security controls remain available.</p>
+              <button id="lockdown-demo" class="secondary">Test lockdown</button>
+              <p class="action-error" role="alert"></p>
+            </details>
+          </section>
           <section class="panel">
-            <h2>Connect a guardian</h2>
+            <h2 id="pair-title">Connect a guardian</h2>
             <p>
-              The phone can scan this PC or use the same single code remotely.
-              Current pairing stays in place until you approve the new
-              connection.
+              Enter a name your guardian will recognize. On their Android phone,
+              open CareKoala Guardian and choose <strong>Add person</strong>.
             </p>
             <label for="pair-user-name">Name of this person or PC</label
             ><input
@@ -202,23 +220,6 @@
             </div>
             <p id="pairing-message" role="status" aria-live="polite"></p>
           </section>
-          <section class="panel">
-            <h2>Connection tests</h2>
-            <p>Send a test notification or open a test lockdown.</p>
-            <div class="actions">
-              <button id="guardian-test-send" class="secondary">
-                Send test notification</button
-              ><button id="lockdown-demo" class="secondary">
-                Test lockdown
-              </button>
-            </div>
-            <p id="guardian-test-status" role="status" aria-live="polite"></p>
-            <p class="hint">
-              The overlay covers the PC screens. Your guardian can send the
-              one-time key after phone verification, or read it to you. Windows
-              security controls remain available.
-            </p>
-          </section>
           <details class="panel">
             <summary>Connection details &amp; older app setup</summary>
             <p id="pair-fingerprint"></p>
@@ -255,6 +256,7 @@
             <button id="pair-forget" class="danger-button">
               Disconnect guardian
             </button>
+            <p class="action-error" role="alert"></p>
           </details>
         </section>
         <section
@@ -320,6 +322,7 @@
                 ></span
               ><input id="startup-enabled" type="checkbox" role="switch"
             /></label>
+            <p class="action-error" role="alert"></p>
           </section>
         </section>
         <section
@@ -436,6 +439,31 @@
         <p id="guardian-status" class="quiet"></p>
       </section>
     </div>
+    <dialog id="guide" aria-labelledby="guide-title" aria-describedby="guide-body">
+      <div class="guide-layout">
+        <div class="guide-art"><img id="guide-picture" alt="" width="280" height="210" /></div>
+        <div class="guide-copy">
+          <div class="guide-header">
+            <strong>CareKoala</strong>
+            <button id="guide-skip" class="text-button">Skip guide</button>
+          </div>
+          <div id="guide-progress" role="progressbar" aria-label="Setup guide" aria-valuemin="1" aria-valuemax="3">
+            <span></span><span></span><span></span>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <p id="guide-step"></p>
+            <h2 id="guide-title"></h2>
+            <p id="guide-body"></p>
+            <p id="guide-tip"></p>
+          </div>
+          <div class="actions">
+            <button id="guide-back" class="secondary">Back</button>
+            <button id="guide-next" autofocus>Next</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <script src="setup-guide.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

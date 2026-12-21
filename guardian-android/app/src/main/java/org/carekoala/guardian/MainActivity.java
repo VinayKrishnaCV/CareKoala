@@ -5,9 +5,11 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -30,10 +32,22 @@ public final class MainActivity extends AppCompatActivity {
   private String renderedKey = "";
   private BottomNavigationView nav;
   private TextView pageStatus;
+  private MaterialButton cancelPairing;
   private EditText code, guardianName;
   private GuardianState ui;
   private SharedPreferences.OnSharedPreferenceChangeListener changes;
   private boolean refreshQueued;
+  private final OnBackPressedCallback guideBack =
+      new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+          if (ui.guide.step() == 0) dismissGuide(false);
+          else {
+            ui.guide.back();
+            render();
+          }
+        }
+      };
 
   private int dp(int n) {
     return Math.round(n * getResources().getDisplayMetrics().density);
@@ -52,14 +66,27 @@ public final class MainActivity extends AppCompatActivity {
       ui.authEvent = state.getString("authEvent", "");
       ui.detail = state.getString("detail", "");
       ui.page = state.getInt("page", PEOPLE);
+      ui.guide.restore(state.getInt("guide", SetupGuide.CLOSED));
+    } else if (!ui.initialized) {
+      try {
+        ui.guide.offer(
+            getSharedPreferences("appearance", 0).getBoolean("setup_seen", false),
+            PairStore.list(this).length() > 0,
+            getIntent().hasExtra("profile_id"));
+      } catch (Exception ignored) {
+        // Open People so that a storage error is visible.
+      }
     }
     ui.initialized = true;
+    getOnBackPressedDispatcher().addCallback(this, guideBack);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setBackgroundColor(color(R.color.ck_background));
     MaterialToolbar toolbar = new MaterialToolbar(this);
     toolbar.setTitle("CareKoala Guardian");
-    toolbar.setPadding(dp(12), 0, dp(12), 0);
+    toolbar.setTitleTextColor(color(R.color.ck_text));
+    toolbar.setBackgroundColor(color(R.color.ck_background));
+    toolbar.setPadding(0, 0, dp(8), 0);
     boolean dark =
         (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
@@ -70,7 +97,7 @@ public final class MainActivity extends AppCompatActivity {
         .getMenu()
         .add(0, 4, 0, dark ? R.string.theme_light : R.string.theme_dark)
         .setIcon(dark ? R.drawable.ic_theme_light : R.drawable.ic_theme_dark)
-        .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
     toolbar.setOnMenuItemClickListener(
         item -> {
           if (item.getItemId() != 4) return false;
@@ -90,9 +117,9 @@ public final class MainActivity extends AppCompatActivity {
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     nav = new BottomNavigationView(this);
     nav.setBackgroundColor(color(R.color.ck_surface));
-    nav.getMenu().add(0, PEOPLE, 0, "People").setIcon(android.R.drawable.ic_menu_myplaces);
-    nav.getMenu().add(0, ADD, 1, "Add person").setIcon(android.R.drawable.ic_input_add);
-    nav.getMenu().add(0, SETTINGS, 2, "Settings").setIcon(android.R.drawable.ic_menu_manage);
+    nav.getMenu().add(0, PEOPLE, 0, "People").setIcon(R.drawable.ic_people);
+    nav.getMenu().add(0, ADD, 1, "Add person").setIcon(R.drawable.ic_add);
+    nav.getMenu().add(0, SETTINGS, 2, "Settings").setIcon(R.drawable.ic_settings);
     root.addView(nav);
     setContentView(root);
     root.setOnApplyWindowInsetsListener(
@@ -121,6 +148,8 @@ public final class MainActivity extends AppCompatActivity {
                 .show();
             return false;
           }
+          if (ui.page == ADD && item.getItemId() == ADD) captureDraft();
+          if (ui.page == ADD && item.getItemId() != ADD) ui.draftCode = "";
           ui.page = item.getItemId();
           ui.detail = "";
           render();
@@ -138,7 +167,7 @@ public final class MainActivity extends AppCompatActivity {
           }
         };
     getSharedPreferences("receiver", 0).registerOnSharedPreferenceChangeListener(changes);
-    openNotification(getIntent());
+    if (state == null) openNotification(getIntent());
     render();
     ui.updates()
         .observe(
@@ -165,7 +194,7 @@ public final class MainActivity extends AppCompatActivity {
   protected void onResume() {
     super.onResume();
     ReceiverState.resume(this);
-    if (content != null && ui.page == PEOPLE) render();
+    if (content != null && (ui.page == PEOPLE || ui.page == SETTINGS)) render();
   }
 
   @Override
@@ -201,6 +230,7 @@ public final class MainActivity extends AppCompatActivity {
     }
     try {
       PairStore.select(this, id);
+      ui.guide.close();
       ui.detail = id;
       ui.page = PEOPLE;
       nav.setSelectedItemId(PEOPLE);
@@ -217,6 +247,7 @@ public final class MainActivity extends AppCompatActivity {
     out.putString("authEvent", ui.authEvent);
     out.putString("detail", ui.detail);
     out.putInt("page", ui.page);
+    out.putInt("guide", ui.guide.step());
   }
 
   @Override
@@ -226,13 +257,17 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private void render() {
-    String key = ui.page + ":" + ui.detail;
+    String key = ui.page + ":" + ui.detail + ":" + ui.guide.step();
     int y = key.equals(renderedKey) ? scroll.getScrollY() : 0;
     renderedKey = key;
     content.removeAllViews();
+    nav.setVisibility(ui.guide.visible() ? View.GONE : View.VISIBLE);
+    guideBack.setEnabled(ui.guide.visible());
+    if (!ui.guide.visible()) androidx.core.view.ViewCompat.setAccessibilityPaneTitle(content, null);
     pageStatus = null;
     try {
-      if (ui.page == ADD) addPage();
+      if (ui.guide.visible()) guidePage();
+      else if (ui.page == ADD) addPage();
       else if (ui.page == SETTINGS) settingsPage();
       else if (!ui.detail.isEmpty()) personPage(ui.detail);
       else peoplePage();
@@ -252,54 +287,145 @@ public final class MainActivity extends AppCompatActivity {
     scroll.post(() -> scroll.scrollTo(0, y));
   }
 
+  private void dismissGuide(boolean continueSetup) {
+    ui.guide.close();
+    getSharedPreferences("appearance", 0).edit().putBoolean("setup_seen", true).apply();
+    if (continueSetup) nav.setSelectedItemId(ADD);
+    else render();
+  }
+
+  private void illustration(LinearLayout parent, int drawable) {
+    ImageView image = new ImageView(this);
+    image.setImageResource(drawable);
+    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    int height = Math.min(184, getResources().getConfiguration().screenHeightDp / 4);
+    parent.addView(image, new LinearLayout.LayoutParams(-1, dp(height)));
+  }
+
+  private void guidePage() {
+    int step = ui.guide.step();
+    int[] images = {R.drawable.guide_pc, R.drawable.guide_pair, R.drawable.guide_alert};
+    String[] titles = {"Guardian check-ins", "Pair with a PC", "Test delivery"};
+    String[] copy = {
+      "Agree on monitoring with the person using the PC. Their screen text stays on their PC."
+          + " This phone receives encrypted check-in requests over the internet.",
+      "On the PC, open Guardian and select Create pairing QR & code. On this phone, choose"
+          + " Add person and scan the QR. Ask them to approve your name on the PC.",
+      "Allow notifications here. On the PC, choose Guardian, then Send test notification."
+          + " Confirm it arrives before they turn on real mode."
+    };
+    String[] hints = {
+      "In real mode, a score of 6–7 sends an alert. At 8 or higher the PC also pauses for"
+          + " guardian unlock.",
+      "Pairing remotely? Enter the private CK2 code instead. It expires after 10 minutes.",
+      "Set a screen lock on this phone. When a PC pauses, check in with the person first,"
+          + " then verify your identity to unlock it."
+    };
+    LinearLayout hero = card(content);
+    hero.setBackground(surface(R.color.ck_accent_container));
+    illustration(hero, images[step]);
+    LinearLayout progress = new LinearLayout(this);
+    progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    for (int i = 0; i < SetupGuide.COUNT; i++) {
+      View bar = new View(this);
+      bar.setBackground(surface(i <= step ? R.color.ck_accent : R.color.ck_surface_alt));
+      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(5), 1);
+      params.setMargins(0, 0, i == SetupGuide.COUNT - 1 ? 0 : dp(6), dp(14));
+      progress.addView(bar, params);
+    }
+    content.addView(progress);
+    String count = "Setup · " + (step + 1) + " of " + SetupGuide.COUNT;
+    text(content, count, 14, true).setTextColor(color(R.color.ck_accent));
+    TextView title = text(content, titles[step], 26, true);
+    androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+    text(content, copy[step], 17, false);
+    text(content, hints[step], 15, false).setTextColor(color(R.color.ck_muted));
+    button(
+        content,
+        ui.guide.last() ? "Add person" : "Next",
+        () -> {
+          if (ui.guide.last()) dismissGuide(true);
+          else {
+            ui.guide.next();
+            render();
+          }
+        },
+        true);
+    if (step > 0) button(content, "Back", guideBack::handleOnBackPressed, false);
+    button(content, "Skip guide", () -> dismissGuide(false), false).setStrokeWidth(0);
+    androidx.core.view.ViewCompat.setAccessibilityPaneTitle(content, count + ". " + titles[step]);
+  }
+
   private void peoplePage() throws Exception {
-    text(content, "People", 22, true);
+    text(content, "People", 26, true);
     JSONArray profiles = PairStore.list(this);
     LinearLayout summary = card(content);
-    if (profiles.length() > 0)
-      text(
-          summary,
-          profiles.length() + (profiles.length() == 1 ? " paired PC" : " paired PCs"),
-          16,
-          true);
-    if (!ReceiverState.enabled(this) && profiles.length() > 0)
-      text(summary, "All alerts paused", 14, false);
-    if (profiles.length() > 0)
-      button(
-          summary,
-          ReceiverState.enabled(this) ? "Pause all alerts" : "Resume all alerts",
-          () -> {
-            if (ReceiverState.enabled(this)) {
-              ReceiverState.enabled(this, false);
-              stopService(new Intent(this, GuardianService.class));
-            } else enableReceiver();
-            render();
-          },
-          false);
-    else button(summary, "Add a person", () -> nav.setSelectedItemId(ADD), true);
-    for (int i = 0; i < profiles.length(); i++) {
-      JSONObject p = profiles.getJSONObject(i);
-      String id = p.getString("id"), name = p.getString("name");
-      LinearLayout item = card(content);
-      text(item, name, 18, true);
-      String connection =
-          !ReceiverState.enabled(this)
-              ? "All alerts paused"
-              : !p.getBoolean("enabled")
-                  ? "Paused for this person"
-                  : ReceiverState.personStatus(this, id);
-      text(item, connection, 14, false);
-      if (p.getBoolean("hasLockdown")) text(item, "Unlock request received", 14, true);
-      button(
-          item,
-          p.getBoolean("hasLockdown") ? "Review check-in" : "View person",
-          () -> {
-            PairStore.select(this, id);
-            ui.detail = id;
-            render();
-          },
-          p.getBoolean("hasLockdown"));
+    summary.setBackground(surface(R.color.ck_accent_container));
+    if (profiles.length() == 0) {
+      illustration(summary, R.drawable.guide_pair);
+      text(summary, "Pair your first PC", 21, true);
+      text(summary, "Open CareKoala on the PC and choose Guardian to create a private code.", 16, false);
+      button(summary, "Add person", () -> nav.setSelectedItemId(ADD), true);
+      button(content, "Setup guide", this::openGuide, false);
+      return;
     }
+    boolean receiving = ReceiverState.enabled(this);
+    text(summary, profiles.length() + (profiles.length() == 1 ? " paired PC" : " paired PCs"), 19, true);
+    if (!receiving) text(summary, "All alerts paused", 16, false);
+    showNotificationWarning(summary);
+    button(
+        summary,
+        receiving ? "Pause all alerts" : "Resume all alerts",
+        () -> {
+          if (ReceiverState.enabled(this)) {
+            ReceiverState.enabled(this, false);
+            stopService(new Intent(this, GuardianService.class));
+          } else enableReceiver();
+          render();
+        },
+        !receiving);
+    for (boolean urgent : new boolean[] {true, false}) {
+      for (int i = 0; i < profiles.length(); i++) {
+        JSONObject profile = profiles.getJSONObject(i);
+        if (profile.getBoolean("hasLockdown") == urgent) personRow(profile, receiving, urgent);
+      }
+    }
+  }
+
+  private void personRow(JSONObject profile, boolean receiving, boolean urgent) throws Exception {
+    String id = profile.getString("id"), name = profile.getString("name");
+    LinearLayout item = card(content);
+    LinearLayout header = new LinearLayout(this);
+    header.setGravity(Gravity.CENTER_VERTICAL);
+    item.addView(header);
+    TextView avatar = new TextView(this);
+    avatar.setText(name.isEmpty() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1))
+        .toUpperCase(java.util.Locale.getDefault()));
+    avatar.setBackground(surface(R.color.ck_accent_container));
+    avatar.setTextColor(color(R.color.ck_text));
+    avatar.setTextSize(18);
+    avatar.setGravity(Gravity.CENTER);
+    avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    LinearLayout.LayoutParams icon = new LinearLayout.LayoutParams(dp(44), dp(44));
+    icon.setMargins(0, 0, dp(14), dp(8));
+    header.addView(avatar, icon);
+    LinearLayout labels = new LinearLayout(this);
+    labels.setOrientation(LinearLayout.VERTICAL);
+    header.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+    text(labels, name, 19, true);
+    String connection = !receiving ? "All alerts paused"
+        : !profile.getBoolean("enabled") ? "Paused for this person" : connectionStatus(id);
+    text(labels, connection, 15, false).setTextColor(color(R.color.ck_muted));
+    if (urgent) text(item, "Unlock request received", 16, true).setTextColor(color(R.color.ck_error));
+    MaterialButton action = button(
+        item, urgent ? "Review check-in" : "View person",
+        () -> {
+          PairStore.select(this, id);
+          ui.detail = id;
+          render();
+        }, urgent);
+    action.setContentDescription(action.getText() + " · " + name);
   }
 
   private void personPage(String id) throws Exception {
@@ -316,13 +442,14 @@ public final class MainActivity extends AppCompatActivity {
     text(content, name, 22, true);
     LinearLayout connection = card(content);
     text(connection, "Connection", 20, true);
+    showNotificationWarning(connection);
     text(
         connection,
         !ReceiverState.enabled(this)
             ? "Receiving is paused for everyone"
             : !profile.optBoolean("enabled", true)
                 ? "Paused for this person"
-                : ReceiverState.personStatus(this, id),
+                : connectionStatus(id),
         16,
         false);
     button(
@@ -346,8 +473,8 @@ public final class MainActivity extends AppCompatActivity {
           request,
           profile.has("unlock_confirmed")
               ? "PC unlocked. No pending unlock request."
-              : "No unlock request received. You can use the demo button on this person's PC to"
-                    + " test the connection.",
+              : "No pending unlock request. To check delivery, choose Guardian on the PC,"
+                    + " then Send test notification.",
           16,
           false);
     else {
@@ -374,6 +501,10 @@ public final class MainActivity extends AppCompatActivity {
           "Both actions require your phone PIN or biometric. The key stays private.",
           14,
           false);
+    }
+    if (event != null) {
+      content.removeView(request);
+      content.addView(request, content.indexOfChild(connection));
     }
     LinearLayout manage = card(content);
     text(manage, "Manage person", 20, true);
@@ -437,15 +568,11 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private void addPage() throws Exception {
-    text(content, "Add person", 22, true);
-    text(
-        content,
-        "One code connects alerts and guardian unlock. No separate key or fingerprint copying.",
-        16,
-        false);
+    text(content, "Add person", 26, true);
     LinearLayout setup = card(content);
-    text(setup, "1  Open CareKoala on their PC", 20, true);
-    text(setup, "Go to Guardian and choose Connect guardian. Keep that PC screen open.", 16, false);
+    text(setup, "1. Create a code on the PC", 19, true);
+    text(setup, "Open Guardian and choose Create pairing QR & code. Keep the PC online.", 16, false);
+    text(setup, "2. Identify yourself", 19, true);
     guardianName =
         field(
             setup,
@@ -453,7 +580,7 @@ public final class MainActivity extends AppCompatActivity {
             ui.draftGuardian.isEmpty()
                 ? getSharedPreferences("receiver", 0).getString("guardian_name", "Guardian")
                 : ui.draftGuardian);
-    text(setup, "2  Scan or enter the code", 20, true);
+    text(setup, "3. Scan or enter the code", 19, true);
     button(
         setup,
         "Scan PC QR code",
@@ -472,22 +599,24 @@ public final class MainActivity extends AppCompatActivity {
     pageStatus =
         text(
             setup,
-            "The code works remotely too. Share it privately, and ask the PC user to approve your"
-                + " connection. It expires after 10 minutes.",
+            "Ask the PC user to approve your name within 10 minutes. Keep the code private.",
             16,
             false);
     pageStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    button(
+    cancelPairing = button(
         setup,
         "Cancel pairing",
         () -> {
           if (ui.isPairing()) {
             ui.cancelEnrollment();
           }
+          ui.draftCode = "";
           code.setText("");
-          pageStatus.setText("Pairing closed. Existing people are unchanged.");
+          pageStatus.setText(R.string.pairing_closed);
+          cancelPairing.setVisibility(View.GONE);
         },
         false);
+    cancelPairing.setVisibility(ui.isPairing() ? View.VISIBLE : View.GONE);
     text(
         content,
         "The camera is optional. QR scanning happens on this phone; images are not uploaded.",
@@ -504,11 +633,52 @@ public final class MainActivity extends AppCompatActivity {
     ui.draftGuardian = name;
     ui.beginEnrollment(value, name);
     code.setText("");
-    pageStatus.setText("Generating guardian key…");
+    pageStatus.setText(R.string.pairing_preparing);
+    cancelPairing.setVisibility(View.VISIBLE);
+    scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+  }
+
+  private AlertAccess alertAccess() {
+    NotificationManager manager = getSystemService(NotificationManager.class);
+    NotificationChannel channel = manager.getNotificationChannel("checkins");
+    return AlertAccess.check(
+        manager.areNotificationsEnabled(),
+        channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE);
+  }
+
+  private String connectionStatus(String id) {
+    return alertAccess() == AlertAccess.APP_BLOCKED
+        ? "Notifications disabled"
+        : ReceiverState.personStatus(this, id);
+  }
+
+  private void showNotificationWarning(LinearLayout container) {
+    AlertAccess access = alertAccess();
+    if (access == AlertAccess.ALLOWED) return;
+    text(container, access.warning, 16, true);
+    button(container, "Open notification settings", () -> openNotificationSettings(access), false);
+  }
+
+  private void openNotificationSettings(AlertAccess access) {
+    Intent appSettings = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+    if (access == AlertAccess.CHANNEL_BLOCKED) {
+      Intent channelSettings = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+          .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
+          .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "checkins");
+      try {
+        startActivity(channelSettings);
+        return;
+      } catch (ActivityNotFoundException ignored) {
+        // Some Android variants only expose per-app notification settings.
+      }
+    }
+    startActivity(appSettings);
   }
 
   private void settingsPage() {
-    text(content, "Settings", 22, true);
+    text(content, "Settings", 26, true);
+    button(content, "Setup guide", this::openGuide, false);
     LinearLayout card = card(content);
     text(card, "Notifications", 22, true);
     text(
@@ -517,16 +687,12 @@ public final class MainActivity extends AppCompatActivity {
             + " depends on Android's battery settings.",
         16,
         false);
-    button(
-        card,
-        "Notification settings",
-        () ->
-            startActivity(
-                new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())),
-        false);
-    button(card, "Test this phone's notification", () -> testNotification(), false);
+    if (alertAccess() == AlertAccess.ALLOWED)
+      button(card, "Notification settings", () -> openNotificationSettings(alertAccess()), false);
+    else showNotificationWarning(card);
+    button(card, "Test on this phone only", () -> testNotification(), false);
     LinearLayout privacy = card(content);
+    text(privacy, "Privacy and delivery", 20, true);
     text(
         privacy,
         "Each person has separate encryption keys and alert history. Screen content stays on their"
@@ -539,7 +705,17 @@ public final class MainActivity extends AppCompatActivity {
             + " does not confirm that the PC received it.",
         14,
         false);
-    text(content, "CareKoala Guardian 0.4.2", 12, false);
+    try {
+      String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+      text(content, "CareKoala Guardian " + version, 14, false);
+    } catch (PackageManager.NameNotFoundException ignored) {
+      text(content, "CareKoala Guardian", 14, false);
+    }
+  }
+
+  private void openGuide() {
+    ui.guide.open();
+    render();
   }
 
   private void confirmIdentity(String id, int request) throws Exception {
@@ -673,12 +849,14 @@ public final class MainActivity extends AppCompatActivity {
     nm.createNotificationChannel(
         new NotificationChannel(
             "checkins", "Guardian check-in requests", NotificationManager.IMPORTANCE_HIGH));
+    AlertAccess access = alertAccess();
+    if (access != AlertAccess.ALLOWED) throw new IllegalStateException(access.warning);
     nm.notify(
         2,
         new Notification.Builder(this, "checkins")
             .setSmallIcon(R.drawable.ic_guardian)
             .setContentTitle("CareKoala notification test")
-            .setContentText("Phone notifications work. Test remote delivery from a paired PC.")
+            .setContentText("Local test only. Send a test from the paired PC to check delivery.")
             .setAutoCancel(true)
             .build());
     message("Test notification posted.");
@@ -695,17 +873,21 @@ public final class MainActivity extends AppCompatActivity {
     }
   }
 
+  private GradientDrawable surface(int resource) {
+    GradientDrawable background = new GradientDrawable();
+    background.setCornerRadius(dp(20));
+    background.setColor(color(resource));
+    return background;
+  }
+
   private LinearLayout card(LinearLayout parent) {
     LinearLayout body = new LinearLayout(this);
     body.setOrientation(LinearLayout.VERTICAL);
-    body.setPadding(dp(12), dp(12), dp(12), dp(8));
-    body.setBackgroundColor(color(R.color.ck_surface));
+    body.setPadding(dp(18), dp(18), dp(18), dp(10));
+    body.setBackground(surface(R.color.ck_surface));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
     lp.bottomMargin = dp(12);
     parent.addView(body, lp);
-    View border = new View(this);
-    border.setBackgroundColor(color(R.color.ck_border));
-    parent.addView(border, new LinearLayout.LayoutParams(-1, dp(1)));
     return body;
   }
 
@@ -766,9 +948,9 @@ public final class MainActivity extends AppCompatActivity {
                 : com.google.android.material.R.attr.materialButtonOutlinedStyle);
     b.setText(label);
     b.setAllCaps(false);
-    b.setTextSize(14);
-    b.setMinHeight(dp(44));
-    b.setCornerRadius(dp(6));
+    b.setTextSize(15);
+    b.setMinHeight(dp(52));
+    b.setCornerRadius(dp(24));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
     lp.bottomMargin = dp(8);
     parent.addView(b, lp);

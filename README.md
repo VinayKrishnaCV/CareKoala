@@ -1,23 +1,19 @@
 # CareKoala
 
-CareKoala is a Windows screen-safety application with an Android Guardian companion. Its Electron desktop app captures the entire screen, extracts text locally with EasyOCR, and classifies it using Llama-3.2-1B-Instruct Q4_K_M with the trained CareKoala V5 Protect LoRA adapter through llama.cpp. OCR and inference run sequentially on the CPU to reduce simultaneous memory use.
+CareKoala checks the text visible on a Windows PC and can ask a trusted person to check in through Guardian for Android. Screenshots and recognized text stay on the PC. The apps exchange encrypted alerts and unlock requests through ntfy.sh.
 
-Features include:
-- Automatic monitoring: completion-driven background capture, unchanged-text detection, duplicate-alert suppression, system-tray controls, and optional Windows startup.
-- Manual review: screen/window capture, image import, editable OCR text, analysis, periodic capture, and an explicit mock mode.
-- Risk-based actions: scores 0–5 continue monitoring, 6–7 notify the guardian, and 8–10 activate a multi-display lockdown overlay. Custom trigger words can independently request check-ins.
-- Encrypted guardian communication: ntfy.sh relays AES-256-GCM envelopes over HTTPS using HMAC-derived topics. QR or single-code pairing includes PC approval. RSA-protected one-time unlock keys remain under guardian control, with private keys held in Android Keystore.
-- Guardian controls: phone authentication, remote or typed-key unlocking, encrypted completion confirmations, replay protection, retries, and saved connections. Android supports ten independently managed people, notification routing, receiving preferences, and restart recovery.
-- Local protection: an optional hosts-based domain blocker uses the StevenBlack list, preserves custom entries, updates daily, and supports removal.
-- Accessible interfaces: persistent light/dark themes, Material 3 Android styling, retained pairing drafts, and notification/lockdown test buttons.
+## Download 0.4.5
 
-Supporting projects include PyTorch, FastAPI, Uvicorn, OpenCV, Pillow, ZXing, and qrcode. Screen content stays on the PC; remote delivery requires connectivity. Scores are not clinical diagnoses.
+| Device | Download | Before you install |
+| --- | --- | --- |
+| Windows x64 | [PC installer · 1.18 GB](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Setup-0.4.5-x64.exe) | Includes EasyOCR and V5 Protect. The installer is unsigned. |
+| Android 8 or newer | [Guardian APK · 4.8 MB](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Guardian-0.4.5.apk) | Signed APK. Allow notifications after pairing. |
 
-## Download 0.4.4
+[Verify SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/SHA256SUMS.txt) · [Release notes](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.5) · [Build from source](#source-and-setup)
 
-- [Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Setup-0.4.4-x64.exe)
-- [Android Guardian APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Guardian-0.4.4.apk)
-- [Release notes and SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.4)
+**First run** — [Pair a guardian](#pair-a-guardian), send a test notification and confirm the phone can unlock the PC. Real mode can cover every display. Keep the paired phone available and connected. There is no offline recovery code.
+
+**Model limits** — On 1,017 labeled examples, V5 Protect missed 34 of 251 expected lockdowns and incorrectly locked 25 of 766 other cases. [Read the evaluation](NewModel/CareKoala/training/reports/V5-COMPARISON.md) before enabling automatic actions.
 
 ## Monitoring
 
@@ -35,11 +31,13 @@ Scores describe visible text, not a person's diagnosis or safety. OCR errors, qu
 
 ## Pair a guardian
 
+On first launch, both apps offer a three-step setup guide. You can replay it from **Setup guide** on the PC or **Settings → Setup guide** on Android. Saved pairings skip the guide.
+
 1. On the PC, open **Guardian**, name the person or PC and create a pairing QR and code.
 2. On Android, choose **Add person**. Scan the QR or type the single `CK2-` code displayed below it. The code can also be shared privately with a remote guardian.
 3. Check the guardian name on the PC and choose **Approve guardian**. Invitations expire after ten minutes.
 4. Allow Android notifications and keep receiving enabled.
-5. Send a test notification, then test the lockdown overlay before using real mode.
+5. Choose **Send test notification** on the PC. Confirm it arrived on the phone before starting real mode. **Test guardian unlock** is a separate test that pauses the PC.
 
 Pairing configures alert encryption and guardian unlock together. There is no gateway field, relay account or manually entered topic. Guardian supports ten people with separate keys, histories, requests and receiving preferences.
 
@@ -59,6 +57,8 @@ Both apps offer persistent light/dark themes with compact controls. Android reta
 Domain protection is an optional Windows hosts sinkhole using the StevenBlack list. It preserves custom hosts entries and installs a daily updater through an elevated helper. It blocks listed names, not direct IP traffic or every new scam.
 
 ## Source and setup
+
+Electron manages screen capture and the Windows tray. EasyOCR reads each display before llama.cpp scores the text with Llama 3.2 1B Instruct Q4_K_M and the V5 Protect LoRA adapter. Both stages use the CPU and run in sequence. The local API uses FastAPI and Uvicorn. Other dependencies include PyTorch, OpenCV, Pillow, ZXing and qrcode.
 
 | Directory | Guide |
 | --- | --- |
@@ -80,7 +80,7 @@ The overlay is application-level protection, not an OS kiosk. Windows security c
 
 ## Validation and releases
 
-Version 0.4.4 passed 33 backend tests, 51 desktop tests, 15 Android tests and Android lint. The packaged Windows workers ran offline OCR and scored samples in all three action bands. See the [V5 Protect evaluation](NewModel/CareKoala/training/reports/V5-COMPARISON.md) for missed alerts and false lockdowns.
+Version 0.4.5 passed 44 backend tests, 60 desktop tests and 19 Android tests. Android lint reported three warnings and no errors. The packaged Windows workers ran offline OCR and scored three synthetic samples. See the [V5 Protect evaluation](NewModel/CareKoala/training/reports/V5-COMPARISON.md) for missed alerts and false lockdowns.
 
 Earlier 0.4.2 device checks covered overlay mouse/keyboard input, encrypted unlock confirmation, phone restart and isolation between people. These checks do not establish model accuracy or guaranteed delivery under every Android battery policy.
 

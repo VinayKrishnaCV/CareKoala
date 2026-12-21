@@ -1,5 +1,22 @@
 # Release notes
 
+## 0.4.5 - 2026-12-21
+
+### Setup and alerts
+
+- Both apps now have a three-step setup guide for pairing and testing alerts. Existing pairings skip the guide. Reopen it from the PC header or Guardian’s Settings.
+- The PC overview shows the next available action. The notification test is separate from the lockdown test, which pauses the PC and requires guardian approval to unlock.
+- Guardian lists pending unlock requests first and flags blocked notifications. The phone’s local test and the PC delivery test have separate instructions.
+
+### Screen checks
+
+- Real mode skips unchanged captures after a successful check, reads multiple displays with one EasyOCR worker and batches related text for scoring. The OCR worker exits before the model loads.
+- Monitoring details show timing and skipped captures. Manual review can highlight the group of lines behind a score.
+
+The Windows x64 installer includes EasyOCR and V5 Protect. Scores of 6–7 request a check-in and scores of 8–10 also pause the PC. The model and thresholds are unchanged.
+
+Guardian for Android uses version code 15 and the same signing certificate as 0.4.4. The Windows installer is unsigned. Verify both files against `SHA256SUMS.txt`.
+
 ## 0.4.4 - 2026-12-17
 
 The Windows app now uses V5 Protect. The installer includes the adapter, Llama 3.2 1B base and offline EasyOCR models. The check-in threshold stays at 6 and the lockdown threshold stays at 8.

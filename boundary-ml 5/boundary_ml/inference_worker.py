@@ -1,13 +1,18 @@
-"""One local inference; exiting releases all model memory before OCR can start."""
+"""Score one local request or a bounded set of segments from the same screen."""
+import json
 import sys
-from .schemas import AnalyzeRequest
+from .schemas import AnalyzeRequest, ScreenBatch
 
 def main():
     from .trained_model import TrainedModel
-    request = AnalyzeRequest.model_validate_json(sys.stdin.read())
+    request = json.load(sys.stdin)
     with TrainedModel() as model:
-        result=model.analyze(request)
-    print(result.model_dump_json())
+        if "requests" in request:
+            batch = ScreenBatch.model_validate(request)
+            result = [r.model_dump(mode="json") for r in model.analyze_screen(batch.requests)]
+        else:
+            result = model.analyze(AnalyzeRequest.model_validate(request)).model_dump(mode="json")
+    print(json.dumps(result))
 
 if __name__ == "__main__":
     main()

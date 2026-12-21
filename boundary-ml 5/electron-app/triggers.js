@@ -4,6 +4,7 @@ function normalize(text) {
   return (
     String(text)
       .normalize("NFKC")
+      .replace(/(?<=[A-Za-z])[\u200b\u2060\ufeff\u00ad]+(?=[A-Za-z])/g, "")
       .toLowerCase()
       .match(/[\p{L}\p{N}]+/gu)
       ?.join(" ") || ""

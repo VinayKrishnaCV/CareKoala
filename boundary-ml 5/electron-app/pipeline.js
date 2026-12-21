@@ -1,11 +1,19 @@
 function batches(messages) {
   const parts = messages.flatMap((m) => {
     const text = m.text.trim();
-    return Array.from({ length: Math.ceil(text.length / 2000) }, (_, i) => ({
-      ...m,
-      id: text.length > 2000 ? `${m.id}.${i + 1}` : m.id,
-      text: text.slice(i * 2000, (i + 1) * 2000),
-    }));
+    if (!text) return [];
+    if (text.length <= 2000) return [{ ...m, text }];
+    const segments = [];
+    for (let start = 0; start < text.length;) {
+      let end = Math.min(start + 2000, text.length);
+      if (end < text.length && text.codePointAt(end - 1) > 0xffff) end--;
+      const part = text.slice(start, end);
+      if (part.trim()) {
+        segments.push({ ...m, id: `${m.id}.${segments.length + 1}`, text: part });
+      }
+      start = end;
+    }
+    return segments;
   });
   const result = [];
   for (let start = 0; start < parts.length; ) {
@@ -24,6 +32,18 @@ function batches(messages) {
   }
   return result;
 }
+function* screenRequests(payload, grouped) {
+  const parts = batches(payload.messages);
+  if (!parts.length) throw new Error("No readable screen text.");
+  const width = grouped ? 4 : 1;
+  for (let i = 0; i < parts.length; i += width) {
+    const requests = parts.slice(i, i + width).map(messages => ({
+      conversation_id: payload.conversation_id, boundaries: payload.boundaries, messages,
+    }));
+    yield requests.length === 1 ? requests[0] : { requests };
+  }
+}
+
 function merge(results) {
   const scored = results.filter((r) => Number.isInteger(r.score));
   if (scored.length) {
@@ -44,7 +64,7 @@ function merge(results) {
       else
         existing.evidence_ids = [
           ...new Set([...existing.evidence_ids, ...c.evidence_ids]),
-        ].slice(0, 12);
+        ];
     }
   if (concerns.size)
     return {
@@ -66,4 +86,4 @@ function protectPipe(stream) {
       throw error;
   });
 }
-module.exports = { batches, merge, protectPipe };
+module.exports = { batches, merge, protectPipe, screenRequests };

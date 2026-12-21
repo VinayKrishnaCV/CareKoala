@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import subprocess
@@ -13,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .trained_model import MODEL_NAME
 from .guardian import GuardianTransport, create_alert
-from .schemas import Analysis, AnalyzeRequest, Concern, GuardianAlertRequest
+from .schemas import Analysis, AnalyzeRequest, Concern, GuardianAlertRequest, ScreenBatch, validate_evidence
 
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -61,6 +62,7 @@ def health() -> dict[str, str | bool]:
         "mode": "mock" if os.getenv("CAREKOALA_MOCK") == "1" else "model",
         "model_loaded": analysis_lock.locked(),
         "model": MODEL_NAME,
+        "screen_batches": True,
     }
 
 
@@ -108,6 +110,11 @@ def analyze(request: AnalyzeRequest) -> Analysis:
 def analyze_real(request: AnalyzeRequest) -> Analysis:
     return analyze_request(request, allow_mock=False)
 
+
+@app.post("/analyze/screen", response_model=list[Analysis])
+def analyze_screen(request: ScreenBatch) -> list[Analysis]:
+    return analyze_request(request, allow_mock=False)
+
 @app.post('/analyze/mock',response_model=Analysis)
 def analyze_mock(request:AnalyzeRequest)->Analysis:
     return mock_analysis(request)
@@ -121,7 +128,8 @@ def run_inference(request):
         creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0,
         start_new_session=os.name!='nt')
     try:
-        stdout,stderr=child.communicate(request.model_dump_json(),timeout=180)
+        segments = len(request.requests) if isinstance(request, ScreenBatch) else 1
+        stdout,stderr=child.communicate(request.model_dump_json(),timeout=180 * segments)
         return subprocess.CompletedProcess(child.args,child.returncode,stdout,stderr)
     except BaseException:
         # Stop llama-server as well as Python before releasing the OCR/model lock.
@@ -134,7 +142,7 @@ def run_inference(request):
         child.communicate(timeout=15)
         raise
 
-def analyze_request(request: AnalyzeRequest, allow_mock: bool) -> Analysis:
+def analyze_request(request: AnalyzeRequest | ScreenBatch, allow_mock: bool) -> Analysis | list[Analysis]:
     try:
         if allow_mock and os.getenv("CAREKOALA_MOCK") == "1":
             return mock_analysis(request)
@@ -143,6 +151,12 @@ def analyze_request(request: AnalyzeRequest, allow_mock: bool) -> Analysis:
             result = run_inference(request)
             if result.returncode:
                 raise RuntimeError("Local model worker failed")
+            if isinstance(request, ScreenBatch):
+                items = json.loads(result.stdout)
+                if not isinstance(items, list) or len(items) != len(request.requests):
+                    raise ValueError("Incomplete screen analysis")
+                return [validate_evidence(Analysis.model_validate(item), segment)
+                        for item, segment in zip(items, request.requests)]
             return Analysis.model_validate_json(result.stdout)
     except Exception:
         # Do not log request bodies, raw generation, or conversation identifiers.

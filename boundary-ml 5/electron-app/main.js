@@ -1,5 +1,5 @@
-const { batches, merge, protectPipe } = require("./pipeline");
-const { mockMode, endpoint, validateResult } = require("./analysis-mode");
+const { screenRequests, merge, protectPipe } = require("./pipeline");
+const { mockMode, endpoint, validateResult, requireModel, localEndpoint } = require("./analysis-mode");
 const MOCK_MODE = mockMode(process.argv);
 protectPipe(process.stdout);
 protectPipe(process.stderr);
@@ -18,9 +18,10 @@ const {
 const { spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const os = require("node:os");
+const { pipeline } = require("node:stream/promises");
+const { encodeFrames, parseFrames } = require("./ocr-frames");
 const crypto = require("node:crypto");
-const { AutoMode } = require("./auto-mode");
+const { AutoMode, screenDigest } = require("./auto-mode");
 const { Settings } = require("./settings");
 const settings = new Settings();
 const { Enrollment } = require("./enrollment");
@@ -63,8 +64,7 @@ if (ENGINE) {
   delete process.env.PYTHONHOME;
   delete process.env.PYTHONPATH;
 }
-const BACKEND_URL =
-  process.env.CAREKOALA_BACKEND_URL || "http://127.0.0.1:8765";
+let backendUrl;
 let backendProcess = null;
 let heavyQueue = Promise.resolve();
 const workers = new Set();
@@ -108,8 +108,9 @@ function pythonPath() {
 
 async function health() {
   try {
-    const response = await fetch(`${BACKEND_URL}/health`, {
+    const response = await fetch(`${backendUrl}/health`, {
       signal: AbortSignal.timeout(1500),
+      redirect: "error",
     });
     if (!response.ok) return null;
     return await response.json();
@@ -122,16 +123,20 @@ async function waitForBackend(timeoutMs = 30000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     const value = await health();
-    if (value) return value;
+    if (value) return requireModel(value);
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   throw new Error("CareKoala backend did not start within 30 seconds.");
 }
 
 async function ensureBackend() {
+  backendUrl ??= localEndpoint(process.env.CAREKOALA_BACKEND_URL);
   const existing = await health();
-  if (existing) return existing;
+  if (existing) return requireModel(existing);
   if (backendProcess) return waitForBackend();
+  const address = new URL(backendUrl);
+  if (address.protocol !== "http:" || !address.port)
+    throw new Error("Start the configured local backend before opening CareKoala.");
 
   const env = {
     ...process.env,
@@ -144,9 +149,9 @@ async function ensureBackend() {
       "uvicorn",
       "boundary_ml.api:app",
       "--host",
-      "127.0.0.1",
+      address.hostname === "[::1]" ? "::1" : "127.0.0.1",
       "--port",
-      "8765",
+      address.port,
       "--no-access-log",
     ],
     {
@@ -179,18 +184,19 @@ function serialHeavyTask(task) {
 
 async function releaseModel() {
   await ensureBackend();
-  const response = await fetch(`${BACKEND_URL}/model/release`, {
+  const response = await fetch(`${backendUrl}/model/release`, {
     method: "POST",
+    redirect: "error",
   });
   if (!response.ok)
     throw new Error("Could not release model memory before OCR.");
 }
 
-function runOcrProcess(imagePath) {
+function runOcrProcess(images) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       pythonPath(),
-      [path.join(__dirname, "python", "ocr_easy.py"), "--image", imagePath],
+      [path.join(__dirname, "python", "ocr_easy.py"), "--frames"],
       {
         cwd: PROJECT_ROOT,
         windowsHide: true,
@@ -202,26 +208,28 @@ function runOcrProcess(imagePath) {
           VECLIB_MAXIMUM_THREADS: process.env.CAREKOALA_OCR_THREADS || "2",
           TOKENIZERS_PARALLELISM: "false",
         },
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
       },
     );
     track(child);
     let stdout = "";
-    let stderr = "";
+    const sent = pipeline(encodeFrames(images), child.stdin).then(
+      () => true,
+      () => false,
+    );
+    child.stdout.setEncoding("utf8");
     child.stdout.on("data", (data) => {
       stdout += data;
     });
-    child.stderr.on("data", (data) => {
-      stderr += data;
-    });
+    child.stderr.resume();
     child.on("error", reject);
-    child.on("close", (code) => {
-      if (code !== 0) {
-        reject(new Error(stderr.trim() || `EasyOCR exited with code ${code}.`));
+    child.on("close", async (code) => {
+      if (code !== 0 || !(await sent)) {
+        reject(new Error("Could not read all captured displays. Check the local OCR installation."));
         return;
       }
       try {
-        resolve(JSON.parse(stdout));
+        resolve(parseFrames(stdout, images.length));
       } catch {
         reject(new Error("EasyOCR returned invalid JSON."));
       }
@@ -237,42 +245,40 @@ function decodeImageDataUrl(dataUrl) {
   const data = Buffer.from(match[2], "base64");
   if (data.length > 15 * 1024 * 1024)
     throw new Error("Image exceeds the 15 MB local limit.");
-  return { data, extension: match[1] === "jpeg" ? "jpg" : "png" };
+  return data;
+}
+
+async function ocrScreens(images) {
+  return serialHeavyTask(async () => {
+    await releaseModel();
+    return runOcrProcess(images);
+  });
 }
 
 async function ocrDataUrl(dataUrl) {
-  return serialHeavyTask(async () => {
-    await releaseModel();
-    const decoded = decodeImageDataUrl(dataUrl);
-    const temporary = path.join(
-      os.tmpdir(),
-      `boundary-${process.pid}-${Date.now()}.${decoded.extension}`,
-    );
-    await fs.writeFile(temporary, decoded.data, { mode: 0o600 });
-    try {
-      return await runOcrProcess(temporary);
-    } finally {
-      await fs.rm(temporary, { force: true });
-    }
-  });
+  const [result] = await ocrScreens([decodeImageDataUrl(dataUrl)]);
+  return result;
 }
 
 async function analyze(payload, real = false) {
   return serialHeavyTask(async () => {
-    await ensureBackend();
+    const info = await ensureBackend();
+    const mock = MOCK_MODE && !real;
     if (
       payload.boundaries.length > 12 ||
       payload.boundaries.some((b) => b.length > 300)
     )
       throw new Error("Use up to 12 boundaries, each under 300 characters.");
     const results = [];
-    for (const messages of batches(payload.messages)) {
+    for (const request of screenRequests(payload, info.screen_batches === true && !mock)) {
+      const route = request.requests ? "/analyze/screen" : endpoint(MOCK_MODE, real);
       const response = await fetch(
-        `${BACKEND_URL}${endpoint(MOCK_MODE, real)}`,
+        `${backendUrl}${route}`,
         {
           method: "POST",
+          redirect: "error",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ...payload, messages }),
+          body: JSON.stringify(request),
         },
       );
       const body = await response.json().catch(() => ({}));
@@ -286,7 +292,11 @@ async function analyze(payload, real = false) {
             "Local analysis failed. Please retry with a smaller capture area.",
         );
       }
-      results.push(validateResult(body, MOCK_MODE && !real));
+      if (request.requests) {
+        if (!Array.isArray(body) || body.length !== request.requests.length)
+          throw new Error("Incomplete screen analysis.");
+        for (const item of body) results.push(validateResult(item, false));
+      } else results.push(validateResult(body, mock));
     }
     return { ...merge(results), mock: MOCK_MODE && !real };
   });
@@ -349,9 +359,13 @@ function trayIcon() {
   }
   return nativeImage.createFromBitmap(pixels, { width: 32, height: 32 });
 }
+let trayRunning;
 function refreshTray() {
   if (!tray || !auto) return;
   tray.setToolTip(`CareKoala: ${auto.status}`.slice(0, 120));
+  mainWindow?.webContents.send("carekoala:auto-status", auto.snapshot());
+  if (trayRunning === auto.running) return;
+  trayRunning = auto.running;
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
@@ -379,7 +393,6 @@ function refreshTray() {
       },
     ]),
   );
-  mainWindow?.webContents.send("carekoala:auto-status", auto.snapshot());
 }
 let startingReal = false,
   screenLocked = false,
@@ -433,7 +446,6 @@ function loginArgs() {
     : [path.resolve(__dirname), "--auto-real"];
 }
 async function initializeBackground() {
-  await settings.load();
   enrollment = new Enrollment({
     settings,
     encrypt: encryptLockdown,
@@ -466,9 +478,10 @@ async function initializeBackground() {
       });
       if (!sources.length || sources.some((s) => s.thumbnail.isEmpty()))
         throw new Error("Entire-screen capture unavailable.");
-      return sources.map((s) => s.thumbnail.toDataURL());
+      return sources.map((s) => s.thumbnail.toPNG());
     },
-    ocr: ocrDataUrl,
+    ocrScreens,
+    frameKey: (images) => screenDigest(images, settings.data.triggers),
     hash: (t) => crypto.createHash("sha256").update(t).digest("hex"),
     decide: async (messages) => {
       const r = await analyze(
@@ -560,7 +573,7 @@ function createWindow() {
     height: 780,
     minWidth: 900,
     minHeight: 650,
-    backgroundColor: "#f5f2ec",
+    backgroundColor: "#f4f7f5",
     title: "CareKoala",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -595,18 +608,20 @@ handle("carekoala:health", async () => ({
 handle("carekoala:list-sources", async () => {
   const sources = await desktopCapturer.getSources({
     types: ["screen", "window"],
-    thumbnailSize: { width: 1440, height: 900 },
+    thumbnailSize: { width: 0, height: 0 },
     fetchWindowIcons: false,
   });
   return sources.map((source) => ({
     id: source.id,
     name: source.name,
-    thumbnail: source.thumbnail.toDataURL(),
   }));
 });
 handle("carekoala:capture-source", async (_event, sourceId) => {
+  const type = String(sourceId).split(":")[0];
+  if (type !== "screen" && type !== "window")
+    throw new Error("Select a screen or window first.");
   const sources = await desktopCapturer.getSources({
-    types: ["screen", "window"],
+    types: [type],
     thumbnailSize: { width: 1920, height: 1080 },
   });
   const source = sources.find((s) => s.id === sourceId);
@@ -788,6 +803,13 @@ app
   .whenReady()
   .then(async () => {
     if (!singleInstance) return;
+      try {
+        await settings.load();
+      } catch (error) {
+        dialog.showErrorBox("CareKoala could not open settings", error.message);
+        app.quit();
+        return;
+      }
     createWindow();
     await initializeBackground();
   })

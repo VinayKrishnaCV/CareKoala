@@ -10,6 +10,9 @@ test('trigger words match whole words and phrases, ignoring case, punctuation an
  assert.deepEqual(t.matches(list,['There was a loud','noise outside!']),['loud noise']);
  assert.deepEqual(t.matches(list,['Meet at the CAFÉ']),['Café']);
  assert.deepEqual(t.matches(list,['loud, noise']),['loud noise']);
+ assert.deepEqual(t.matches(list,['r\u200ba\u2060in']),['rain']);
+ assert.deepEqual(t.matches(list,['d\u200brain']),[]);
+ assert.deepEqual(t.matches(list,['loud\u200b noise']),['loud noise']);
  assert.deepEqual(t.matches([],['rain']),[]);
  assert.deepEqual(t.matches(undefined,['rain']),[]);
 });

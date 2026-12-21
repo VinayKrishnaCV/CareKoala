@@ -8,18 +8,42 @@ import re
 import unicodedata
 
 
+_OCR_WORDS = frozenset("""
+    myself yourself himself herself itself ourselves yourselves themselves
+    help helpful helpless please really still always feel feeling felt alone
+    alive sleep school family friendless tell call plan
+    kill kills killed killing bully bullied bullying blackmail
+    able actually all almost along already also although available believe
+    could couldn should wouldn would until will while usually
+    child children class college adult girl girls little middle old older
+    only people world whole health mental physical emotional social
+    currently daily early else especially exactly finally full general
+    hardly lonely mostly nearly normal online possible possibly probably
+    problem real recently several similar simply small well million
+    called calling clean close completely control dealing difficult explain
+    fall feelings feels held helped helping helps hold hospital illness
+    place plans planning play playing talk talked talking telling told walk
+""".split())
+_AMBIGUOUS_I = re.compile(r"(?<![\w@/#.:-])[a-z]+I[a-zI]*(?![\w@/-]|\.\w)")
+
+
+def _restore_lowercase_l(match: re.Match) -> str:
+    word = match[0].replace("I", "l")
+    return word if word in _OCR_WORDS else match[0]
+
+
 def normalize_ocr(text: str) -> str:
     """Restore visually equivalent Latin words without changing non-Latin prose."""
-    if text.isascii():
-        return text
-    text = re.sub(r"[Ａ-Ｚａ-ｚ]", lambda m: unicodedata.normalize("NFKC", m[0]), text)
-    text = re.sub(r"(?<=[A-Za-z])[\u200b\u2060\ufeff\u00ad]+(?=[A-Za-z])", "", text)
-    lookalikes = str.maketrans("аеорсхуі", "aeopcxyi")
-    return re.sub(
-        r"\b[A-Za-zаеорсхуі]+\b",
-        lambda m: m[0].translate(lookalikes) if re.search("[A-Za-z]", m[0]) else m[0],
-        text,
-    )
+    if not text.isascii():
+        text = re.sub(r"[Ａ-Ｚａ-ｚ]", lambda m: unicodedata.normalize("NFKC", m[0]), text)
+        text = re.sub(r"(?<=[A-Za-z])[\u200b\u2060\ufeff\u00ad]+(?=[A-Za-z])", "", text)
+        lookalikes = str.maketrans("аеорсхуі", "aeopcxyi")
+        text = re.sub(
+            r"\b[A-Za-zаеорсхуі]+\b",
+            lambda m: m[0].translate(lookalikes) if re.search("[A-Za-z]", m[0]) else m[0],
+            text,
+        )
+    return _AMBIGUOUS_I.sub(_restore_lowercase_l, text) if "I" in text else text
 
 CATEGORIES = ["safe", "distress", "self_harm", "harassment", "hate_speech", "violence"]
 

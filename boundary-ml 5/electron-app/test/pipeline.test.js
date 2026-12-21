@@ -1,7 +1,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {EventEmitter} = require('node:events');
-const {batches, merge, protectPipe} = require('../pipeline');
+const {batches, merge, protectPipe, screenRequests} = require('../pipeline');
+test('a screen shares a bounded worker without changing message overlap or legacy requests', () => {
+  const messages = Array.from({length: 180}, (_, i) => ({id: 'M' + (i + 1), text: 'text'}));
+  const payload = { conversation_id: 'one', messages, boundaries: [] };
+  const legacy = [...screenRequests(payload, false)];
+  const grouped = [...screenRequests(payload, true)];
+  assert.equal(legacy.length, 5);
+  assert.equal(grouped.length, 2);
+  assert.deepEqual(grouped[0].requests, legacy.slice(0, 4));
+  assert.deepEqual(grouped[1], legacy[4]);
+  assert.throws(() => [...screenRequests({messages: []}, true)]);
+});
 test('71 OCR items retain all evidence IDs within bounded requests', () => {
   const messages = Array.from({length:71}, (_, i) => ({id:`M${i+1}`, speaker:'other', text:'message'}));
   const windows = batches(messages);
@@ -16,6 +27,14 @@ test('large text is preserved in bounded chunks', () => {
   assert.equal([...unique.values()].join('').length, 23000);
   assert.ok(windows.every(w => w.reduce((n,m) => n+m.text.length,0) <= 6000));
   assert.ok(windows.flat().every(m => m.text.length <= 2000));
+});
+test('long OCR rows never split emoji or send whitespace-only segments', () => {
+  const original = 'a'.repeat(1999) + '🙂' + 'b'.repeat(1998) + ' '.repeat(2000) + 'end';
+  const parts = batches([{id:'M1', speaker:'other', text:original}]).flat();
+  assert.deepEqual(parts.map(part => part.id), ['M1.1', 'M1.2', 'M1.3']);
+  assert.ok(parts.every(part => part.text.trim() && part.text.length <= 2000));
+  assert.equal(parts[1].text, '🙂' + 'b'.repeat(1998));
+  assert.equal(parts[2].text, 'end');
 });
 test('late-window concerns survive merging without duplicate categories', () => {
   const concern = id => ({status:'concern_detected', concerns:[{type:'credential_request', evidence_ids:[id], explanation:'Credential request'}], clarifying_question:null});

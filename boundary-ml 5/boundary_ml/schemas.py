@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+MAX_MESSAGES = 40
+
 
 class ConcernType(str, Enum):
     safe = "safe"
@@ -30,7 +32,7 @@ class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     conversation_id: str = Field(min_length=1, max_length=128)
-    messages: list[Message] = Field(min_length=1, max_length=40)
+    messages: list[Message] = Field(min_length=1, max_length=MAX_MESSAGES)
     boundaries: list[str] = Field(default_factory=list, max_length=12)
 
     @field_validator("boundaries")
@@ -51,11 +53,24 @@ class AnalyzeRequest(BaseModel):
         return self
 
 
+class ScreenBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requests: list[AnalyzeRequest] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode="after")
+    def validate_screen(self) -> "ScreenBatch":
+        if len({item.conversation_id for item in self.requests}) != 1:
+            raise ValueError("Only one screen per worker")
+        if any(sum(len(m.text) for m in item.messages) > 6000 for item in self.requests):
+            raise ValueError("Screen segment exceeds 6000 characters")
+        return self
+
+
 class Concern(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     type: ConcernType
-    evidence_ids: list[str] = Field(min_length=1, max_length=12)
+    evidence_ids: list[str] = Field(min_length=1, max_length=MAX_MESSAGES)
     explanation: str = Field(min_length=1, max_length=500)
 
 

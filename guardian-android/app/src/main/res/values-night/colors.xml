@@ -1,12 +1,12 @@
 <resources>
-    <color name="ck_background">#1D1B18</color>
-    <color name="ck_surface">#25221E</color>
-    <color name="ck_surface_alt">#302B25</color>
-    <color name="ck_text">#EEE8DF</color>
-    <color name="ck_muted">#BCB0A1</color>
-    <color name="ck_border">#8B7D6C</color>
-    <color name="ck_accent">#E2B495</color>
-    <color name="ck_on_accent">#2C1B10</color>
-    <color name="ck_accent_container">#443024</color>
+    <color name="ck_background">#101F21</color>
+    <color name="ck_surface">#182C2E</color>
+    <color name="ck_surface_alt">#20393A</color>
+    <color name="ck_text">#ECF6F2</color>
+    <color name="ck_muted">#B5CECA</color>
+    <color name="ck_border">#7D9994</color>
+    <color name="ck_accent">#92DACA</color>
+    <color name="ck_on_accent">#073730</color>
+    <color name="ck_accent_container">#24463F</color>
     <color name="ck_error">#FFB4AC</color>
 </resources>

@@ -8,6 +8,7 @@ import androidx.lifecycle.MutableLiveData;
 
 public final class GuardianState extends AndroidViewModel {
   public int page = 1;
+  final SetupGuide guide = new SetupGuide();
   public String detail = "";
   public String authProfile = "";
   public String authEvent = "";

@@ -9,6 +9,30 @@ from boundary_ml.schemas import AnalyzeRequest
 class WorkerTests(unittest.TestCase):
     payload = {"conversation_id": "test", "messages": [{"id": "M1", "speaker": "other", "text": "hello"}], "boundaries": []}
 
+    @patch.dict(os.environ, {"CAREKOALA_MOCK": "1"})
+    @patch("boundary_ml.api.run_inference")
+    def test_screen_batch_runs_once_even_in_mock_environment(self, run):
+        reply = '{"status":"no_clear_concern","concerns":[]}'
+        run.return_value = subprocess.CompletedProcess([], 0, f'[{reply},{reply}]', '')
+        client = TestClient(app)
+        self.assertTrue(client.get("/health").json()["screen_batches"])
+        response = client.post("/analyze/screen", json={"requests": [self.payload] * 2})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()), 2)
+        run.assert_called_once()
+        self.assertEqual(len(run.call_args.args[0].requests), 2)
+
+    @patch("boundary_ml.api.run_inference")
+    def test_screen_batch_is_bounded_and_fails_closed_on_incomplete_response(self, run):
+        client = TestClient(app)
+        for rows in ([], [self.payload] * 5, [self.payload, dict(self.payload, conversation_id="other")]):
+            self.assertEqual(client.post("/analyze/screen", json={"requests": rows}).status_code, 422)
+        run.assert_not_called()
+        run.return_value = subprocess.CompletedProcess([], 0, '[]', '')
+        response = client.post("/analyze/screen", json={"requests": [self.payload]})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("hello", response.text)
+
     @unittest.skipUnless(os.name=='nt','Windows tree cleanup')
     @patch('boundary_ml.api.subprocess.run')
     @patch('boundary_ml.api.subprocess.Popen')

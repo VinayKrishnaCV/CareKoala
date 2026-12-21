@@ -1,3 +1,15 @@
+const { createHash } = require("node:crypto");
+
+function screenDigest(images, triggers = []) {
+  const hash = createHash("sha256");
+  hash.update(JSON.stringify(triggers));
+  for (const image of images) {
+    hash.update(`|${image.length}:`);
+    hash.update(image);
+  }
+  return hash.digest("hex");
+}
+
 class AutoMode {
   constructor(ops) {
     this.ops = ops;
@@ -17,6 +29,9 @@ class AutoMode {
       level: this.level ?? null,
       category: this.category ?? null,
       cycles: this.cycles || 0,
+      skippedOcr: this.skippedOcr || 0,
+      lastOcrMs: this.lastOcrMs ?? null,
+      lastInferenceMs: this.lastInferenceMs ?? null,
       recognizedItems: this.recognizedItems ?? null,
       lastCheck: this.lastCheck ?? null,
       lastPublication: this.lastPublication ?? null,
@@ -44,6 +59,9 @@ class AutoMode {
     this.alerted = false;
     this.clearResult();
     this.cycles = 0;
+    this.skippedOcr = 0;
+    this.lastOcrMs = null;
+    this.lastInferenceMs = null;
     this.recognizedItems = null;
     this.lastCheck = null;
     this.lastPublication = null;
@@ -54,21 +72,51 @@ class AutoMode {
   }
   stop(reason) {
     this.running = false;
+    this.wake?.();
     this.stopReason = reason || null;
     this.update(
       reason || (this.pending ? "Stopping after the active stage…" : "Stopped"),
     );
   }
+  async waitForChange(delay) {
+    if (!this.running) return;
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, delay);
+      this.wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    this.wake = null;
+  }
   async loop() {
+    let lastFrame = null;
+    let idleDelay = 250;
     try {
       while (this.running) {
         this.update("Capturing the entire screen");
-        const images = await this.ops.capture();
+        let images = await this.ops.capture();
+        if (!this.running) break;
+        const frame = this.ops.frameKey?.(images) ?? null;
+        if (frame !== null && frame === lastFrame) {
+          images = null;
+          this.cycles++;
+          this.skippedOcr++;
+          this.update("Screen unchanged");
+          await this.waitForChange(idleDelay);
+          idleDelay = Math.min(1000, idleDelay * 2);
+          continue;
+        }
+        idleDelay = 250;
+        let complete = images.length > 0;
         const messages = [];
-        for (const image of images) {
+        this.update("Reading screen locally");
+        const ocrStart = performance.now();
+        const results = this.ops.ocrScreens ? await this.ops.ocrScreens(images) : null;
+        for (const [index, image] of images.entries()) {
           if (!this.running) break;
-          this.update("Reading screen locally");
-          const ocr = await this.ops.ocr(image);
+          const ocr = results ? results[index] : await this.ops.ocr(image);
+          const before = messages.length;
           for (const line of ocr.lines || []) {
             if (line.text.trim())
               messages.push({
@@ -77,8 +125,11 @@ class AutoMode {
                 text: line.text.trim(),
               });
           }
+          if (before === messages.length) complete = false;
         }
+        images = null;
         if (!this.running) break;
+        this.lastOcrMs = Math.round(performance.now() - ocrStart);
         this.recognizedItems = messages.length;
         const fingerprint = this.ops.hash(
           messages.map((m) => m.text).join("\n"),
@@ -95,14 +146,16 @@ class AutoMode {
           let decision = null,
             failure = null;
           try {
+            const start = performance.now();
             decision = await this.ops.decide(messages);
+            if (decision !== null) this.lastInferenceMs = Math.round(performance.now() - start);
           } catch (error) {
             if (!triggered) throw error;
             failure = error;
           }
           if (!this.running) break;
           this.decision = triggered || decision;
-          if (!failure) this.lastCheck = new Date().toISOString();
+          if (!failure && decision !== null) this.lastCheck = new Date().toISOString();
           if (!failure && this.score >= 8 && this.ops.lockdown) {
             this.running = false;
             this.stopReason = "Paused for guardian unlock";
@@ -132,10 +185,11 @@ class AutoMode {
             this.update("Decision unavailable — no alert sent");
           else
             this.update("Guardian check-in recommended: Yes — already alerted");
-          this.lastText = fingerprint;
+          this.lastText = decision === null ? null : fingerprint;
           if (failure) throw failure;
         } else
           this.update("Screen text unchanged; continuing local monitoring");
+        lastFrame = complete && this.lastText !== null ? frame : null;
         this.cycles++;
         this.ops.changed?.(this.snapshot());
 
@@ -151,4 +205,4 @@ class AutoMode {
     }
   }
 }
-module.exports = { AutoMode };
+module.exports = { AutoMode, screenDigest };

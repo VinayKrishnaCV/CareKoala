@@ -7,7 +7,7 @@ if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
 android {
     namespace 'org.carekoala.guardian'
     compileSdk 35
-    defaultConfig { applicationId 'org.carekoala.guardian'; minSdk 26; targetSdk 35; versionCode 14; versionName '0.4.4' }
+    defaultConfig { applicationId 'org.carekoala.guardian'; minSdk 26; targetSdk 35; versionCode 15; versionName '0.4.5' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs {
         if (signingFile.exists()) release {

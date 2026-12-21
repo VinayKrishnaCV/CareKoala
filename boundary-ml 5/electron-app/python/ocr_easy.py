@@ -12,7 +12,21 @@ import sys
 from pathlib import Path
 
 
-def tesseract_fallback(image_path: Path) -> dict:
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
+
+
+def frames(stream):
+    while header := stream.read(4):
+        size = int.from_bytes(header, "big")
+        if len(header) != 4 or not 0 < size <= MAX_IMAGE_BYTES:
+            raise ValueError("Invalid OCR frame length")
+        data = stream.read(size)
+        if len(data) != size:
+            raise ValueError("Incomplete OCR frame")
+        yield data
+
+
+def tesseract_fallback(image_path: Path | bytes) -> dict:
     executable = shutil.which("tesseract")
     if not executable:
         raise RuntimeError(
@@ -20,16 +34,17 @@ def tesseract_fallback(image_path: Path) -> dict:
             "Run: pip install -r requirements-ocr.txt"
         )
     result = subprocess.run(
-        [executable, str(image_path), "stdout", "tsv", "--psm", "6"],
+        [executable, "stdin" if isinstance(image_path, bytes) else str(image_path),
+         "stdout", "--psm", "6", "tsv"],
+        input=image_path if isinstance(image_path, bytes) else None,
         capture_output=True,
-        text=True,
         timeout=120,
     )
     if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or "Tesseract OCR failed.")
+        raise RuntimeError("Tesseract OCR failed.")
     grouped: dict[tuple[str, str, str], dict] = {}
     width = height = 1
-    for row in csv.DictReader(io.StringIO(result.stdout), delimiter="\t"):
+    for row in csv.DictReader(io.StringIO(result.stdout.decode("utf-8")), delimiter="\t"):
         text = " ".join((row.get("text") or "").split())
         try:
             left = int(row.get("left") or 0)
@@ -65,25 +80,25 @@ def tesseract_fallback(image_path: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--image", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--image")
+    source.add_argument("--frames", action="store_true")
     args = parser.parse_args()
-    image_path = Path(args.image)
-    if not image_path.is_file():
+    if args.image and not Path(args.image).is_file():
         raise SystemExit("Image does not exist.")
+    inputs = frames(sys.stdin.buffer) if args.frames else [Path(args.image)]
+    recognize = make_reader()
+    results = [recognize(image) for image in inputs]
+    if not results:
+        raise SystemExit("No images supplied.")
+    print(json.dumps(results if args.frames else results[0], ensure_ascii=False))
 
+
+def make_reader():
     try:
         import easyocr
-        from PIL import Image
     except ImportError:
-        try:
-            print(json.dumps(tesseract_fallback(image_path), ensure_ascii=False))
-            return
-        except Exception as exc:
-            print(str(exc), file=sys.stderr)
-            raise SystemExit(2)
-
-    with Image.open(image_path) as image:
-        width, height = image.size
+        return tesseract_fallback
 
     # Installed builds ship the weights, so OCR never downloads anything.
     bundled = os.getenv("CAREKOALA_OCR_MODELS")
@@ -92,8 +107,15 @@ def main() -> None:
                "download_enabled": False} if bundled else {}
     # CPU mode avoids simultaneous GPU pressure with the local language model.
     reader = easyocr.Reader(["en"], gpu=False, verbose=False, **options)
+    return lambda image: read_image(reader, image)
+
+
+def read_image(reader, image_path: Path | bytes) -> dict:
+    from PIL import Image
+    with Image.open(io.BytesIO(image_path) if isinstance(image_path, bytes) else image_path) as image:
+        width, height = image.size
     results = reader.readtext(
-        str(image_path),
+        image_path if isinstance(image_path, bytes) else str(image_path),
         detail=1,
         paragraph=False,
         decoder="greedy",
@@ -120,11 +142,11 @@ def main() -> None:
             },
         })
     lines.sort(key=lambda item: (item["box"]["top"], item["box"]["left"]))
-    print(json.dumps({
+    return {
         "engine": "easyocr",
         "image": {"width": width, "height": height},
         "lines": lines,
-    }, ensure_ascii=False))
+    }
 
 
 if __name__ == "__main__":

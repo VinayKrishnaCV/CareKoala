@@ -2,24 +2,28 @@
 
 Guardian receives encrypted alerts, stores guardian keys in Android Keystore and lets a guardian unlock a paired PC after phone authentication. It does not capture the phone's screen or run EasyOCR or the classification model.
 
-Version **0.4.4**, version code **14**. The app supports Android 8.0 and newer, with compile/target SDK 35. Java source, resources and tests are public here. APKs, signing keys and personal device state are excluded.
+Version **0.4.5**, version code **15**. The app supports Android 8.0 and newer, with compile/target SDK 35. Java source, resources and tests are public here. APKs, signing keys and personal device state are excluded.
 
-## Download 0.4.4
+## Download 0.4.5
 
-[Download the signed Android APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Guardian-0.4.4.apk). Verify it against [SHA256SUMS.txt](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/SHA256SUMS.txt). Updates require the same CareKoala signing identity as the installed app.
+[Download the signed Android APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Guardian-0.4.5.apk). Verify it against [SHA256SUMS.txt](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/SHA256SUMS.txt). Updates require the same CareKoala signing identity as the installed app.
 
 ## Add a person
+
+The first-run guide ends at **Add person**. You can skip it or replay it under **Settings → Setup guide**. Paired phones open directly to **People**, with pending unlock requests first. Tapping a check-in notification opens the corresponding person.
 
 1. On the PC, open **Guardian**, name the person or PC and create a pairing QR/code.
 2. On Android, choose **Add person** and enter the guardian name.
 3. Scan the QR or type the single `CK2-` code beneath it. Camera use is optional; the same code works for private remote setup.
 4. Check the guardian name on the PC and select **Approve guardian** within ten minutes.
 5. Allow notifications and wait for receiving to start.
-6. Send a test notification from the PC, then test its lockdown overlay.
+6. On the PC, choose **Guardian → Send test notification** and check that the phone receives it. The local test in Android Settings checks phone notifications only. A lockdown test also pauses the PC and requires the guardian to unlock it.
 
 The flow exchanges alert encryption and guardian public-key setup together. New connections need no separate public-key copying, fingerprint entry, gateway address or manual ntfy topic. Existing connection records migrate when the app is updated.
 
 ## People and receiving
+
+**People** and **Settings** flag blocked notifications. If Android has disabled just the check-in channel, **Open notification settings** takes you to that channel where available. After enabling notifications, send a test from the paired PC. The local phone test checks only Android notification posting.
 
 Guardian supports ten people. Each profile has independent alert keys, RSA identity, replay tracking, pending unlock and receiving preference. Notifications open the matching person. Renaming or removing one person does not change the others.
 

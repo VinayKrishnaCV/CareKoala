@@ -1,10 +1,10 @@
 # CareKoala Electron app
 
-Version **0.4.4**. This directory contains the Windows interface, preload APIs, system tray, capture controls, encrypted enrollment, unlock overlay and domain-protection helper. Python workers and the local API live one directory above it.
+Version **0.4.5**. This directory contains the Windows interface, preload APIs, system tray, capture controls, encrypted enrollment, unlock overlay and domain-protection helper. Python workers and the local API live one directory above it.
 
-## Download 0.4.4
+## Download 0.4.5
 
-[Download the Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.4/CareKoala-Setup-0.4.4-x64.exe). It includes the local Python, OCR and model runtime. The Windows installer is not code-signed. [Release notes and checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.4) accompany the packages.
+[Download the Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Setup-0.4.5-x64.exe). It includes the local Python, OCR and model runtime. The Windows installer is not code-signed. [Release notes and checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.5) accompany the packages.
 
 ## Run from source
 
@@ -27,6 +27,22 @@ Real mode captures the entire screen and runs capture, OCR and inference sequent
 Scores 0-5 continue without an automatic check-in; 6-7 notify; 8-10 pause monitoring and open the overlay on all displays. A later 8+ score still locks after an earlier notification. Personal trigger words can request a check-in independently; 8+ takes the lockdown path first.
 
 Manual capture and periodic manual capture retain their review controls. Sending a guardian message from manual analysis requires a click. Invalid inference is an error, never a fabricated safe score.
+
+### Screen checks in 0.4.5
+
+The PC lists windows only when you open **Check screen text**. It requests names and IDs without generating previews. Refresh keeps the current selection. If the selected window disappears, select another window before continuing.
+
+In real mode, one EasyOCR worker reads all displays in order. The app pipes PNG data to the worker in memory and waits for it to exit before loading the model. Manual review accepts PNG and JPEG images through the same pipe.
+
+Open **Monitoring details** on Overview to see the time spent on the last OCR and model runs, along with the number of unchanged captures skipped. The times cover each stage, including worker startup. They reset when real mode restarts.
+
+In **Check screen text**, select **Review lines** on a result to open the recognized text and highlight the rows in the highest-scoring window. The score applies to the group. A highlighted line may only provide context. Editing the text clears the previous result. The review retains the original OCR text even when the model receives a corrected spelling.
+
+Real mode compares a temporary SHA-256 digest of the displays and personal trigger settings between captures. After a successful check with text on every display, identical captures skip OCR and scoring. The delay between identical captures grows from 250 ms to one second. A display change, a trigger edit or a restart resumes OCR. Blank readings and unavailable scores are retried. The digest stays in memory for the current session.
+
+The desktop accepts only a local backend and rejects redirects. If it reports an older model, quit CareKoala from the tray and close any older development server before restarting. The app checks the model name before analysis and on every scored response. This catches version mismatches but cannot authenticate a local process.
+
+See the [OCR context check](../../NewModel/CareKoala/training/reports/OCR-CONTEXT.md) for the results and limits of the spelling correction.
 
 ## Pairing and transport
 
@@ -65,6 +81,6 @@ Sign-in startup is optional and uses the saved verified pairing and monitoring p
 | `domain-protection.js`, `windows/` | Hosts installation, update and removal |
 | `renderer/` | Interface, themes and screen-text review |
 
-Run `npm test`. Version 0.4.4 passed 51 desktop tests, including encrypted channel separation, bounded OCR requests, retries, theme contrast and multi-display focus.
+Run `npm test`. Version 0.4.5 passed 60 desktop tests, including encrypted channel separation, bounded OCR requests, retries, theme contrast and multi-display focus.
 
 See [guardian protocol](GUARDIAN-LOCKDOWN.md), [domain protection](DOMAIN-PROTECTION.md), [Android](../../guardian-android/README.md) and [release notes](../../CHANGELOG.md). `staging/` and `dist/` are generated output; packaging is a separate release step.

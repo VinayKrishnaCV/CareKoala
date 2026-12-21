@@ -25,21 +25,34 @@ def server_path():
 def assets():
     return {'base':str(BASE),'adapter':str(LORA),'runtime':str(server_path())}
 
+def message_windows(messages):
+    """Keep source IDs with each window, including fragments of long messages."""
+    current = ""
+    sources = []
+    for identifier, text in messages:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if current and len(current) + 1 + len(line) > MAX_TEXT_CHARS:
+                yield current, sources
+                current, sources = "", []
+            while len(line) > MAX_TEXT_CHARS:
+                cut = line.rfind(" ", 0, MAX_TEXT_CHARS)
+                if cut <= MAX_TEXT_CHARS // 2:
+                    cut = MAX_TEXT_CHARS
+                yield line[:cut], [identifier]
+                line = line[cut:].strip()
+            if line:
+                current = current + "\n" + line if current else line
+                if identifier not in sources:
+                    sources.append(identifier)
+    if current:
+        yield current, sources
+
+
 def windows(text):
-    """Training-sized windows without silently discarding later screen text."""
-    result=[];current=''
-    for line in (line.strip() for line in text.splitlines()):
-        if not line:continue
-        while len(line)>MAX_TEXT_CHARS:
-            if current:result.append(current);current=''
-            cut=line.rfind(' ',0,MAX_TEXT_CHARS)
-            if cut<=MAX_TEXT_CHARS//2:cut=MAX_TEXT_CHARS
-            result.append(line[:cut]);line=line[cut:].strip()
-        if current and len(current)+1+len(line)>MAX_TEXT_CHARS:
-            result.append(current);current=''
-        current=current+'\n'+line if current else line
-    if current:result.append(current)
-    return result
+    return [text for text, _ in message_windows([("", text)])]
 
 def parse_score(content):
     # The completion stops before its closing brace, matching the training engine.
@@ -93,20 +106,28 @@ class TrainedModel:
         with self.http.open(req,timeout=60) as response:result=json.load(response)
         return parse_score(result['content'])
 
-    def analyze(self,request:AnalyzeRequest):
+    def analyze(self, request: AnalyzeRequest):
+        return self._analyze(request, {})
+
+    def analyze_screen(self, requests):
+        scores = {}
+        return [self._analyze(request, scores) for request in requests]
+
+    def _analyze(self, request: AnalyzeRequest, scores):
         messages = [(message.id, normalize_ocr(message.text)) for message in request.messages]
-        text = '\n'.join(content for _, content in messages)
-        chunks=windows(text)
-        if not chunks:raise ValueError('No screen text to score')
-        results=[(self.score_window(chunk),chunk) for chunk in chunks]
-        (score,category),excerpt=max(results,key=lambda item:item[0][0])
-        # OCR speaker estimates/boundaries are not part of this model's training prompt.
-        evidence = [identifier for identifier, content in messages
-                    if content in excerpt or excerpt in content or
-                    any(line and line in content for line in excerpt.splitlines())][:12]
+        chunks = list(message_windows(messages))
+        if not chunks:
+            raise ValueError('No screen text to score')
+        best = None
+        for chunk, sources in chunks:
+            if chunk not in scores:
+                scores[chunk] = self.score_window(chunk)
+            if best is None or scores[chunk][0] > best[0]:
+                best = (*scores[chunk], sources)
+        score, category, evidence = best
         concerns=[]
         if score>=6:
-            concerns=[Concern(type=category,evidence_ids=evidence or [request.messages[0].id],
+            concerns=[Concern(type=category,evidence_ids=evidence,
                        explanation=f'The trained model rated this screen text {score}/10 ({category.replace("_"," ")}). A guardian check-in is recommended.')]
         return Analysis(status='concern_detected' if score>=6 else 'no_clear_concern',concerns=concerns,
             score=score,category=category,level=level(score),contact_guardian=score>=6,
