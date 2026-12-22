@@ -32,7 +32,7 @@ def evaluate(name, split, gold, base):
     require(cfg["base"] == base and cfg["dataset"] == signature(split), "Changed model or inputs")
     rows = [json.loads(s) for s in path.with_suffix(".jsonl").read_text().splitlines()]
     require(len(rows) == len(gold) == SIZES[split], "Incomplete run")
-    width = 3 if split == "boundary_test" else 1 if split == "test" else 2
+    width = 3 if split in ("boundary_test", "boundary_transfer") else 1 if split == "test" else 2
     groups = defaultdict(list)
     for i, (r, label) in enumerate(zip(rows, gold)):
         require(r["index"] == i and r["score"] == label["score"] and r["category"] == label["category"]

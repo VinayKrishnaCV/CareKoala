@@ -18,6 +18,8 @@ engine/bin/
 models/**/checkpoint/
 models/**/tokenizer.json
 models/eval/*_server.log
+models/eval/*.server.log
+models/v3-work/
 
 # Partial downloads
 *.part

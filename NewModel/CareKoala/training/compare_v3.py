@@ -17,6 +17,7 @@ from boundary_ml.trained_model import BASE, TrainedModel, server_path
 
 OUT = ROOT / "models/eval"
 SIZES = {"test": 1017, "val": 553, "nuance_test": 96, "nuance_blind": 32, "boundary_test": 90}
+SIZES["boundary_transfer"] = 36
 
 
 def digest(path):

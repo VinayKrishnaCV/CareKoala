@@ -2,7 +2,9 @@
 
 This directory contains the prompt contract, standalone inference tools, LoRA training scripts, export tools and evaluation code for the local screen-text classifier. The PC application uses Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala V5 Protect adapter.
 
-The current desktop and Guardian apps are version 0.4.4. Android receives encrypted requests and holds guardian keys; it does not run the model. See the [project overview](../../README.md) and [PC model integration](<../../boundary-ml 5/MODEL-INTEGRATION.md>).
+The Android app receives encrypted requests and holds guardian keys. Inference runs on the PC. See the [project overview](../../README.md) and [PC model integration](<../../boundary-ml 5/MODEL-INTEGRATION.md>).
+
+The [V6 evaluation](training/reports/V6-COMPARISON.md) compares four local candidates with V5 Protect. Consensus reduced both lockdown error counts on the original benchmark but missed more alerts. The desktop still uses V5 Protect.
 
 ## Model contract
 
