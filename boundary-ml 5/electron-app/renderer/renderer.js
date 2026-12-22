@@ -1,4 +1,5 @@
 const state = {
+  lite: false,
   sources: [],
   loadingSources: false,
   imageDataUrl: null,
@@ -346,7 +347,7 @@ async function sendGuardianAlert() {
   $("guardian-send").disabled = true;
   $("guardian-status").textContent = "Sending your short help request…";
   try {
-    await window.carekoala.sendGuardianAlert({ analysis: state.analysis });
+    await window.carekoala.sendGuardianAlert(state.analysis.alertTicket);
     $("guardian-status").textContent =
       "Encrypted check-in request published. Guardian receipt is not yet confirmed.";
     $("guardian-dismiss").textContent = "Close";
@@ -531,7 +532,8 @@ function renderRealStatus(value) {
     details.textContent = [
       `${value.cycles || 0} cycles completed`,
       `${value.skippedOcr || 0} unchanged captures skipped`,
-      `Last OCR run ${seconds(value.lastOcrMs)} (${value.recognizedItems ?? "—"} lines)`,
+      `Last OCR run ${seconds(value.lastOcrMs)} (${value.recognizedItems ?? "—"} lines)` +
+        (state.lite ? " · RapidOCR preview" : ""),
       `Last model run ${seconds(value.lastInferenceMs)}`,
       value.lastCheck ? "Last checked at " + new Date(value.lastCheck).toLocaleTimeString() : "No completed check",
       value.lastPublication
@@ -571,6 +573,7 @@ async function refreshSettings() {
   $("pair-fingerprint").textContent = value.fingerprint
     ? `Fingerprint: ${value.fingerprint}`
     : "";
+  state.lite = value.lite === true;
   renderRealStatus(value.auto ?? { running: false, status: "Stopped" });
   $("rsa-status").textContent = value.guardianRsa
     ? "Guardian public key saved · " + value.guardianRsa

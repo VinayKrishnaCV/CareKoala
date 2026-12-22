@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.4.6 - 2026-12-22
+
+### Windows
+
+- Saved monitoring sessions resume in the tray without loading the dashboard. Open CareKoala from the tray to see current status. Unchanged captures skip PNG compression.
+- Electron checks the window, frame and input for each desktop request. The Python worker authenticates the desktop session and keeps captured text out of validation errors. Manual alerts use a single-use approval tied to the review.
+- The optional [Lite preview](<boundary-ml 5/PERFORMANCE.md>) uses RapidOCR and ONNX Runtime in a separate source environment. The installer continues to include EasyOCR and V5 Protect. The model and score thresholds are unchanged.
+
+### Guardian for Android
+
+- Device verification applies to one person, one pending unlock request and one action. Cancelled or expired verification requires a fresh prompt.
+- Guardian excludes local app data from cloud backup and device transfer. Keep the existing installation when updating to preserve pairings.
+
+### Builds and evaluation
+
+- Added automated source checks, dependency inventories, release verification and a code signing policy. Windows packages remain unsigned.
+- Compared a small CPU classifier with V5 Protect on 1,017 examples and separate context tests. V5 Protect retained more check-ins and recognized more sarcasm cases.
+
 ## 0.4.5 - 2026-12-21
 
 ### Setup and alerts

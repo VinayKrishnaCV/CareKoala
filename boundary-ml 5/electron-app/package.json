@@ -1,7 +1,7 @@
 {
   "name": "carekoala-desktop",
   "productName": "CareKoala",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "private": true,
   "description": "CareKoala: local screen-safety check-ins with a paired guardian",
   "author": "CareKoala",

@@ -1,10 +1,12 @@
 # CareKoala Electron app
 
-Version **0.4.5**. This directory contains the Windows interface, preload APIs, system tray, capture controls, encrypted enrollment, unlock overlay and domain-protection helper. Python workers and the local API live one directory above it.
+Version **0.4.6**. This directory contains the Windows interface, preload APIs, system tray, capture controls, encrypted enrollment, unlock overlay and domain-protection helper. Python workers and the local API live one directory above it.
 
-## Download 0.4.5
+## Download 0.4.6
 
-[Download the Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Setup-0.4.5-x64.exe). It includes the local Python, OCR and model runtime. The Windows installer is not code-signed. [Release notes and checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.5) accompany the packages.
+[Code signing policy](../../CODE_SIGNING.md) · [Windows build and verification](../../ci/README.md)
+
+[Download the Windows x64 installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.6/CareKoala-Setup-0.4.6-x64.exe). It includes the local Python, OCR and model runtime. The Windows installer is not code-signed. [Release notes and checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.6) accompany the packages.
 
 ## Run from source
 
@@ -28,7 +30,9 @@ Scores 0-5 continue without an automatic check-in; 6-7 notify; 8-10 pause monito
 
 Manual capture and periodic manual capture retain their review controls. Sending a guardian message from manual analysis requires a click. Invalid inference is an error, never a fabricated safe score.
 
-### Screen checks in 0.4.5
+### Screen checks in 0.4.6
+
+Saved monitoring sessions start without a dashboard renderer. Real mode compares all pixels before PNG compression. The [Lite source preview](../README.md#windows-lite-preview) uses a separate ONNX worker. The desktop verifies its local backend before sending recognized text.
 
 The PC lists windows only when you open **Check screen text**. It requests names and IDs without generating previews. Refresh keeps the current selection. If the selected window disappears, select another window before continuing.
 
@@ -81,6 +85,6 @@ Sign-in startup is optional and uses the saved verified pairing and monitoring p
 | `domain-protection.js`, `windows/` | Hosts installation, update and removal |
 | `renderer/` | Interface, themes and screen-text review |
 
-Run `npm test`. Version 0.4.5 passed 60 desktop tests, including encrypted channel separation, bounded OCR requests, retries, theme contrast and multi-display focus.
+Run `npm test`. Version 0.4.6 passed 66 desktop tests, including encrypted channel separation, bounded OCR requests, retries, theme contrast and multi-display focus.
 
 See [guardian protocol](GUARDIAN-LOCKDOWN.md), [domain protection](DOMAIN-PROTECTION.md), [Android](../../guardian-android/README.md) and [release notes](../../CHANGELOG.md). `staging/` and `dist/` are generated output; packaging is a separate release step.

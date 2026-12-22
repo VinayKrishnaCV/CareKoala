@@ -2,14 +2,18 @@
 
 CareKoala checks the text visible on a Windows PC and can ask a trusted person to check in through Guardian for Android. Screenshots and recognized text stay on the PC. The apps exchange encrypted alerts and unlock requests through ntfy.sh.
 
-## Download 0.4.5
+## Download 0.4.6
+
+Saved monitoring sessions now resume in the tray. Guardian verifies each unlock action separately. The [Lite preview](<boundary-ml 5/PERFORMANCE.md>) is available from source.
+
+[Code signing policy](CODE_SIGNING.md) · [Build and release verification](ci/README.md)
 
 | Device | Download | Before you install |
 | --- | --- | --- |
-| Windows x64 | [PC installer · 1.18 GB](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Setup-0.4.5-x64.exe) | Includes EasyOCR and V5 Protect. The installer is unsigned. |
-| Android 8 or newer | [Guardian APK · 4.8 MB](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Guardian-0.4.5.apk) | Signed APK. Allow notifications after pairing. |
+| Windows x64 | [PC installer](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.6/CareKoala-Setup-0.4.6-x64.exe) | Includes EasyOCR and V5 Protect. The installer is unsigned. |
+| Android 8 or newer | [Guardian APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.6/CareKoala-Guardian-0.4.6.apk) | Signed APK. Allow notifications after pairing. |
 
-[Verify SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/SHA256SUMS.txt) · [Release notes](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.5) · [Build from source](#source-and-setup)
+[Verify SHA-256 checksums](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.6/SHA256SUMS.txt) · [Release notes](https://github.com/VinayKrishnaCV/CareKoala/releases/tag/v0.4.6) · [Build from source](#source-and-setup)
 
 **First run** — [Pair a guardian](#pair-a-guardian), send a test notification and confirm the phone can unlock the PC. Real mode can cover every display. Keep the paired phone available and connected. There is no offline recovery code.
 
@@ -80,7 +84,7 @@ The overlay is application-level protection, not an OS kiosk. Windows security c
 
 ## Validation and releases
 
-Version 0.4.5 passed 44 backend tests, 60 desktop tests and 19 Android tests. Android lint reported three warnings and no errors. The packaged Windows workers ran offline OCR and scored three synthetic samples. See the [V5 Protect evaluation](NewModel/CareKoala/training/reports/V5-COMPARISON.md) for missed alerts and false lockdowns.
+Version 0.4.6 passed 49 backend tests, 66 desktop tests, 22 Android tests and 12 release checks. Android lint reported two orientation warnings and no errors. See the [V5 Protect evaluation](NewModel/CareKoala/training/reports/V5-COMPARISON.md) for missed alerts and false lockdowns.
 
 Earlier 0.4.2 device checks covered overlay mouse/keyboard input, encrypted unlock confirmation, phone restart and isolation between people. These checks do not establish model accuracy or guaranteed delivery under every Android battery policy.
 

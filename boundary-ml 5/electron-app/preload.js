@@ -42,6 +42,6 @@ contextBridge.exposeInMainWorld("carekoala", {
   chooseImage: () => invoke("carekoala:choose-image"),
   ocrImage: (dataUrl) => invoke("carekoala:ocr-image", dataUrl),
   analyze: (payload) => invoke("carekoala:analyze", payload),
-  sendGuardianAlert: (payload) =>
-    invoke("carekoala:send-guardian-alert", payload),
+  sendGuardianAlert: (ticket) =>
+    invoke("carekoala:send-guardian-alert", ticket),
 });

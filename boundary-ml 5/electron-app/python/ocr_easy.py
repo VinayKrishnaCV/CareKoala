@@ -95,6 +95,9 @@ def main() -> None:
 
 
 def make_reader():
+    if os.getenv("CAREKOALA_OCR_ENGINE") == "rapidocr":
+        from ocr_rapid import make_reader as rapid_reader
+        return rapid_reader()
     try:
         import easyocr
     except ImportError:

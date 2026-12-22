@@ -4,8 +4,16 @@ function screenDigest(images, triggers = []) {
   const hash = createHash("sha256");
   hash.update(JSON.stringify(triggers));
   for (const image of images) {
-    hash.update(`|${image.length}:`);
-    hash.update(image);
+    if (typeof image.toBitmap === "function") {
+      const { width, height } = image.getSize();
+      const bitmap = image.toBitmap();
+      if (!bitmap.length) throw new Error("Screen pixels unavailable.");
+      hash.update(`|${width}x${height}:${bitmap.length}:`);
+      hash.update(bitmap);
+    } else {
+      hash.update(`|${image.length}:`);
+      hash.update(image);
+    }
   }
   return hash.digest("hex");
 }
@@ -108,14 +116,20 @@ class AutoMode {
           continue;
         }
         idleDelay = 250;
-        let complete = images.length > 0;
+        const count = images.length;
+        let complete = count > 0;
         const messages = [];
         this.update("Reading screen locally");
         const ocrStart = performance.now();
-        const results = this.ops.ocrScreens ? await this.ops.ocrScreens(images) : null;
-        for (const [index, image] of images.entries()) {
+        let results;
+        if (this.ops.ocrScreens) {
+          const pending = this.ops.ocrScreens(images);
+          images = null;
+          results = await pending;
+        }
+        for (let index = 0; index < count; index++) {
           if (!this.running) break;
-          const ocr = results ? results[index] : await this.ops.ocr(image);
+          const ocr = results ? results[index] : await this.ops.ocr(images[index]);
           const before = messages.length;
           for (const line of ocr.lines || []) {
             if (line.text.trim())

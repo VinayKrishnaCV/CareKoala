@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import hmac
+import secrets
 import logging
 import os
 import subprocess
@@ -9,7 +11,10 @@ from pathlib import Path
 import threading
 import signal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from fastapi.middleware.cors import CORSMiddleware
 
 from .trained_model import MODEL_NAME
@@ -21,19 +26,81 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 logger = logging.getLogger("carekoala.api")
 analysis_lock = threading.Lock()
 
-app = FastAPI(title="CareKoala Analysis API", version="0.1.0")
+SESSION = (os.environ.pop("CAREKOALA_API_TOKEN", "") or secrets.token_hex(32)).encode()
+BODY_LIMIT = 2 * 1024 * 1024
+app = FastAPI(title="CareKoala Analysis API", version="0.1.0", openapi_url=None)
 origins = [
     value.strip()
-    for value in os.getenv("CAREKOALA_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
-    if value.strip()
+    for value in os.getenv("CAREKOALA_ALLOWED_ORIGINS", "").split(",")
+    if value.strip() and value.strip() not in {"*", "null"}
 ]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=False,
     allow_methods=["POST", "GET"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    return JSONResponse({"detail": "Invalid request. Check the fields and size limits."}, 422)
+
+
+class LocalRequests:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = Headers(scope=scope)
+
+        async def reject(status):
+            await JSONResponse({"detail": "Request rejected."}, status)(scope, receive, send)
+
+        if any(origin not in origins for origin in headers.getlist("origin")):
+            return await reject(403)
+        if scope["method"] != "OPTIONS" and not (
+                scope["method"] == "GET" and scope["path"] == "/health"):
+            if not hmac.compare_digest(headers.get("authorization", "").encode(),
+                                       b"Bearer " + SESSION):
+                return await reject(401)
+        if scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+        media = headers.get("content-type", "").partition(";")[0].strip().lower()
+        if scope["path"] != "/model/release" and media != "application/json" and not (
+                media.startswith("application/") and media.endswith("+json")):
+            return await reject(415)
+        length = headers.get("content-length", "0")
+        if not length.isascii() or not length.isdecimal() or len(length) > 10:
+            return await reject(400)
+        if int(length) > BODY_LIMIT:
+            return await reject(413)
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > BODY_LIMIT:
+                return await reject(413)
+            body.extend(chunk)
+            if not message.get("more_body"):
+                break
+
+        async def buffered():
+            nonlocal body
+            if body is None:
+                return await receive()
+            data, body = bytes(body), None
+            return {"type": "http.request", "body": data, "more_body": False}
+
+        await self.app(scope, buffered, send)
+
+
+app.add_middleware(LocalRequests)
 
 
 def mock_analysis(request: AnalyzeRequest) -> Analysis:
@@ -56,14 +123,18 @@ def mock_analysis(request: AnalyzeRequest) -> Analysis:
 
 
 @app.get("/health")
-def health() -> dict[str, str | bool]:
-    return {
+def health(request: Request) -> dict[str, str | bool]:
+    info = {
         "status": "ok",
         "mode": "mock" if os.getenv("CAREKOALA_MOCK") == "1" else "model",
         "model_loaded": analysis_lock.locked(),
         "model": MODEL_NAME,
         "screen_batches": True,
     }
+    nonce = request.headers.get("x-carekoala-challenge", "")
+    if len(nonce) == 64:
+        info["proof"] = hmac.digest(SESSION, b"health:" + nonce.encode(), "sha256").hex()
+    return info
 
 
 @app.post("/model/release")
@@ -94,7 +165,10 @@ def guardian_alert(request: GuardianAlertRequest) -> dict[str, str]:
         transport.publish(alert)
         return {"status": "sent"}
     except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        reason = str(exc)
+        if reason not in {"No guardian has been paired", "Guardian pairing is incomplete"}:
+            reason = "Use the verified desktop guardian pairing."
+        raise HTTPException(status_code=503, detail=reason) from exc
 
 
 @app.post(

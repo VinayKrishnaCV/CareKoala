@@ -2,7 +2,7 @@
 
 Electron provides the Windows interface, tray, screen capture, guardian connection and unlock overlay. A Python API on `127.0.0.1:8765` runs local workers. EasyOCR extracts text; Llama-3.2-1B-Instruct Q4_K_M with the separate CareKoala V5 Protect LoRA adapter scores it.
 
-Version **0.4.5** includes one-code QR pairing, multiple-person Guardian support, persistent themes, personal trigger words, optional startup and hosts-based domain blocking. The new setup guide walks through the first alert. Monitoring details show OCR and scoring times. See the [release notes](../CHANGELOG.md).
+Version **0.4.6** includes one-code QR pairing, multiple-person Guardian support, persistent themes, personal trigger words, optional startup and hosts-based domain blocking. The new setup guide walks through the first alert. Monitoring details show OCR and scoring times. See the [release notes](../CHANGELOG.md).
 
 ## Requirements and installation
 
@@ -49,6 +49,12 @@ For assets stored elsewhere, set `CAREKOALA_MODEL_ROOT` to the CareKoala model d
 
 ## Run and restart
 
+Start Electron normally. It creates a fresh local API session, verifies the Python process before sending text, and passes its credential to that process only. Quit from the tray before replacing an older build. If a previous backend is still using port 8765, stop it before restarting.
+
+For a separate development backend, start both processes with the same randomly generated 32-byte hex value in `CAREKOALA_API_TOKEN`. Keep it out of the renderer, command arguments, logs and files. Use one loopback worker. Only health checks are public. Requests with browser origins are rejected unless the exact origin is configured in `CAREKOALA_ALLOWED_ORIGINS`. JSON requests are limited to 2 MiB per batch. The desktop splits long captures into batches.
+
+Manual check-in approval applies to the latest reviewed result for 15 minutes. A successful send consumes it. Analyze again if it expires or you change guardians.
+
 From `boundary-ml 5`:
 
 ```powershell
@@ -64,6 +70,20 @@ The launcher checks the environment before opening Electron. To test the explici
 Mock analysis is deterministic development output. Real mode always uses trained inference, including when launched with `-Mock`.
 
 Quit the old instance from the tray before restarting after source edits. Closing the window only hides it. An installed application also needs an update before it can use changes made in a separate source checkout.
+
+### Windows Lite preview
+
+The optional source build uses RapidOCR with PP-OCRv6 Small and ONNX Runtime. V5 Protect, the guardian pairing and the score thresholds are unchanged. The normal launcher and existing installer use EasyOCR. Quit CareKoala from the tray before changing readers. A second launch opens the running instance.
+
+For a fresh development checkout with the normal prerequisites installed, run these commands once from `boundary-ml 5` on Windows x64 with Python 3.12.
+
+```powershell
+.\.venv\Scripts\python.exe -m venv runtime\rapidocr
+.\runtime\rapidocr\Scripts\python.exe -m pip install --only-binary=:all: --require-hashes -r requirements-rapidocr.txt
+.\runtime\rapidocr\Scripts\python.exe -B scripts\check_rapidocr.py
+```
+
+Start the preview with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\start_desktop.ps1 -Lite`. The preview applies to this launch only. Start without `-Lite` to return to EasyOCR. Check manual review on your typical screens before enabling real mode. The [benchmark notes](PERFORMANCE.md) cover the limits of the comparison.
 
 ## Pair and test
 

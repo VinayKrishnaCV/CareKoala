@@ -2,6 +2,22 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {AutoMode, screenDigest}=require('../auto-mode');
 
+test('native image digests include geometry, all pixels, display order and triggers', () => {
+  const image = (width, height, pixels) => ({
+    getSize: () => ({ width, height }),
+    toBitmap: () => Buffer.from(pixels),
+    toPNG: () => assert.fail('unchanged screens must not be compressed'),
+  });
+  const a = image(2, 1, [1, 2]);
+  const b = image(2, 1, [1, 3]);
+  assert.equal(screenDigest([a]), screenDigest([image(2, 1, [1, 2])]));
+  assert.notEqual(screenDigest([a]), screenDigest([b]));
+  assert.notEqual(screenDigest([a]), screenDigest([image(1, 2, [1, 2])]));
+  assert.notEqual(screenDigest([a, b]), screenDigest([b, a]));
+  assert.notEqual(screenDigest([a]), screenDigest([a], ['added']));
+  assert.throws(() => screenDigest([image(0, 0, [])]), /unavailable/);
+});
+
 test('unchanged displays skip OCR until a display or personal trigger changes', async () => {
   const frames = [
     ['a', 'bc'], ['a', 'bc'], ['a', 'bc'], ['ab', 'c'], ['ab', 'c'], ['ab', 'd'],

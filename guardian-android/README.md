@@ -2,11 +2,15 @@
 
 Guardian receives encrypted alerts, stores guardian keys in Android Keystore and lets a guardian unlock a paired PC after phone authentication. It does not capture the phone's screen or run EasyOCR or the classification model.
 
-Version **0.4.5**, version code **15**. The app supports Android 8.0 and newer, with compile/target SDK 35. Java source, resources and tests are public here. APKs, signing keys and personal device state are excluded.
+Version **0.4.6**, version code **16**. The app supports Android 8.0 and newer, with compile/target SDK 35. Java source, resources and tests are public here. APKs, signing keys and personal device state are excluded.
 
-## Download 0.4.5
+Device verification applies only to the selected person, the pending event and the chosen action for up to two minutes. Guardian excludes app data from backup and device transfer.
 
-[Download the signed Android APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/CareKoala-Guardian-0.4.5.apk). Verify it against [SHA256SUMS.txt](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.5/SHA256SUMS.txt). Updates require the same CareKoala signing identity as the installed app.
+## Download 0.4.6
+
+[Code signing policy](../CODE_SIGNING.md) · [Guardian build and verification](../ci/README.md)
+
+[Download the signed Android APK](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.6/CareKoala-Guardian-0.4.6.apk). Verify it against [SHA256SUMS.txt](https://github.com/VinayKrishnaCV/CareKoala/releases/download/v0.4.6/SHA256SUMS.txt). Updates require the same CareKoala signing identity as the installed app.
 
 ## Add a person
 

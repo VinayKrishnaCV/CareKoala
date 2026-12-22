@@ -30,7 +30,7 @@ DOWNLOADS = STAGING / 'downloads'
 MODEL_ROOT = Path(os.getenv('CAREKOALA_MODEL_ROOT', PROJECT.parent / 'NewModel' / 'CareKoala'))
 LLAMA = PROJECT / 'runtime' / 'llama-b11036'
 LLAMA_LICENSE = MODEL_ROOT / 'engine' / 'bin' / 'linux-x64' / 'llama-b11036' / 'LICENSE'
-OCR_WEIGHTS = Path.home() / '.EasyOCR' / 'model'
+OCR_WEIGHTS = Path(os.getenv('CAREKOALA_OCR_WEIGHTS', Path.home() / '.EasyOCR' / 'model'))
 
 # Imported at runtime by the backend, workers and OCR. Resolved transitively.
 RUNTIME_REQUIREMENTS = ['fastapi', 'uvicorn', 'pydantic', 'cryptography', 'easyocr',

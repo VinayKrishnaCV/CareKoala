@@ -1,0 +1,158 @@
+name: Build CareKoala
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      PACKAGE_RELEASE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check versions and release safeguards
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            python ci/release.py check --tag $env:GITHUB_REF_NAME
+          } else {
+            python ci/release.py check
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s ci -v
+      - name: Install pinned Windows dependencies
+        run: |
+          python -m venv 'boundary-ml 5/.venv'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $deps = if ($env:PACKAGE_RELEASE -eq 'true') { 'ci/windows.txt' } else { 'ci/checks.txt' }
+          & '.\boundary-ml 5\.venv\Scripts\python.exe' -m pip install --require-hashes --only-binary=:all: --no-cache-dir -r $deps
+      - name: Test local backend and OCR framing
+        working-directory: boundary-ml 5
+        run: .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+      - name: Install locked desktop dependencies
+        working-directory: boundary-ml 5/electron-app
+        run: npm ci --no-fund --no-audit
+      - name: Test desktop
+        working-directory: boundary-ml 5/electron-app
+        run: npm test
+      - name: Test onboarding and review with synthetic data
+        working-directory: boundary-ml 5/electron-app
+        run: .\node_modules\.bin\electron.cmd test/review-smoke.cjs
+      - name: Check desktop IPC and local backend authentication
+        working-directory: boundary-ml 5/electron-app
+        run: .\node_modules\.bin\electron.cmd test/session-smoke.cjs
+      - name: Verify tray-only startup and exact screen change detection
+        working-directory: boundary-ml 5/electron-app
+        run: .\node_modules\.bin\electron.cmd test/tray-smoke.cjs
+      - name: Check optional Lite OCR in an isolated environment
+        working-directory: boundary-ml 5
+        run: |
+          python -m venv runtime/rapidocr
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & '.\runtime\rapidocr\Scripts\python.exe' -m pip install --require-hashes --only-binary=:all: -r requirements-rapidocr.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & '.\runtime\rapidocr\Scripts\python.exe' -B scripts/check_rapidocr.py
+      - name: Test, lint and build unsigned Guardian
+        run: ./ci/guardian.ps1
+      - name: Verify bootstrap data and install pinned llama.cpp
+        if: env.PACKAGE_RELEASE == 'true'
+        run: |
+          python ci/windows_inputs.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & '.\boundary-ml 5\scripts\install_model_runtime.ps1'
+      - name: Build offline Windows installer
+        if: env.PACKAGE_RELEASE == 'true'
+        working-directory: boundary-ml 5/electron-app
+        run: |
+          $env:CAREKOALA_MODEL_ROOT = (Resolve-Path staging/inputs/model).Path
+          $env:CAREKOALA_OCR_WEIGHTS = (Resolve-Path staging/inputs/easyocr/model).Path
+          npm run stage
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run dist
+      - name: Exercise bundled OCR and model sequentially
+        if: env.PACKAGE_RELEASE == 'true'
+        run: |
+          & '.\boundary-ml 5\electron-app\dist\win-unpacked\resources\engine\python\python.exe' -I -B ci/smoke.py
+      - name: Test authenticated desktop analysis with the release models
+        if: env.PACKAGE_RELEASE == 'true'
+        working-directory: boundary-ml 5/electron-app
+        run: |
+          $engine = (Resolve-Path 'dist/win-unpacked/resources/engine').Path
+          $env:CAREKOALA_LLAMA_SERVER = "$engine/llama/llama-server.exe"
+          $env:CAREKOALA_MODEL_ROOT = "$engine/model"
+          $env:CAREKOALA_OCR_MODELS = "$engine/easyocr"
+          .\node_modules\.bin\electron.cmd test/session-smoke.cjs --full-runtime
+      - name: Verify packages and write source record
+        if: env.PACKAGE_RELEASE == 'true'
+        run: |
+          git diff --exit-code HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python ci/release.py build --folder dist
+      - name: Inventory runtime dependencies and Python build inputs
+        if: env.PACKAGE_RELEASE == 'true'
+        run: python ci/inventory.py
+      - name: Retain the small build record separately
+        if: env.PACKAGE_RELEASE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-record-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/build.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload unsigned candidates for review
+        if: env.PACKAGE_RELEASE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  provenance:
+    needs: build
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidates
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            candidates/*.exe
+            candidates/*-unsigned.apk
+            candidates/build.json
+            candidates/inventory/*.cdx.json

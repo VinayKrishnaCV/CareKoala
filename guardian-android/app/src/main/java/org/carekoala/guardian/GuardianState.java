@@ -10,8 +10,7 @@ public final class GuardianState extends AndroidViewModel {
   public int page = 1;
   final SetupGuide guide = new SetupGuide();
   public String detail = "";
-  public String authProfile = "";
-  public String authEvent = "";
+  final UnlockAuthorization authorization = new UnlockAuthorization();
   public String draftCode = "";
   public String draftGuardian = "";
   public boolean initialized;

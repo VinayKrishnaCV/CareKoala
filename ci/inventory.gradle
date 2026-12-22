@@ -1,0 +1,15 @@
+gradle.afterProject { project ->
+    if (project.path != ':app') return
+    project.tasks.register('runtimeInventory') {
+        def output = project.layout.buildDirectory.file('reports/runtime-modules.txt')
+        outputs.file(output)
+        outputs.upToDateWhen { false }
+        doLast {
+            def modules = project.configurations.releaseRuntimeClasspath.resolvedConfiguration
+                .resolvedArtifacts.collect { it.moduleVersion.id.toString() }.unique().sort()
+            if (modules.isEmpty()) throw new GradleException('No Guardian runtime modules')
+            output.get().asFile.parentFile.mkdirs()
+            output.get().asFile.setText(modules.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}

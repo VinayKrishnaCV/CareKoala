@@ -62,8 +62,6 @@ public final class MainActivity extends AppCompatActivity {
     ui = new ViewModelProvider(this).get(GuardianState.class);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     if (!ui.initialized && state != null) {
-      ui.authProfile = state.getString("authProfile", "");
-      ui.authEvent = state.getString("authEvent", "");
       ui.detail = state.getString("detail", "");
       ui.page = state.getInt("page", PEOPLE);
       ui.guide.restore(state.getInt("guide", SetupGuide.CLOSED));
@@ -243,8 +241,6 @@ public final class MainActivity extends AppCompatActivity {
   protected void onSaveInstanceState(Bundle out) {
     captureDraft();
     super.onSaveInstanceState(out);
-    out.putString("authProfile", ui.authProfile);
-    out.putString("authEvent", ui.authEvent);
     out.putString("detail", ui.detail);
     out.putInt("page", ui.page);
     out.putInt("guide", ui.guide.step());
@@ -487,13 +483,14 @@ public final class MainActivity extends AppCompatActivity {
           16,
           false);
       text(request, "Check in with " + name + " before unlocking their PC.", 16, false);
-      boolean sent = event.getString("id").equals(profile.optString("unlock_sent"));
+      String eventId = event.getString("id");
+      boolean sent = eventId.equals(profile.optString("unlock_sent"));
       button(
           request,
           sent ? "Send unlock again" : "Unlock " + name + "'s PC",
-          () -> confirmIdentity(id, SEND),
+          () -> confirmIdentity(id, eventId, SEND),
           true);
-      button(request, "Read key instead", () -> confirmIdentity(id, REVEAL), false);
+      button(request, "Read key instead", () -> confirmIdentity(id, eventId, REVEAL), false);
       if (event.getString("id").equals(profile.optString("unlock_sent")))
         text(request, "Unlock sent. Delivery to the PC is not yet confirmed.", 14, false);
       text(
@@ -718,10 +715,10 @@ public final class MainActivity extends AppCompatActivity {
     render();
   }
 
-  private void confirmIdentity(String id, int request) throws Exception {
+  private void confirmIdentity(String id, String eventId, int request) throws Exception {
     JSONObject event = PairStore.lockdown(this, id);
-    if (event == null)
-      throw new IllegalStateException("No unlock request is available for this person");
+    if (event == null || !eventId.equals(event.getString("id")) || !id.equals(ui.detail))
+      throw new IllegalStateException("Review the latest unlock request and try again.");
     KeyguardManager km = getSystemService(KeyguardManager.class);
     if (!km.isDeviceSecure())
       throw new IllegalStateException("Set a phone screen-lock PIN, password or pattern first");
@@ -732,9 +729,13 @@ public final class MainActivity extends AppCompatActivity {
                 + PairStore.profile(this, id).getString("name")
                 + "'s PC");
     if (confirm == null) throw new IllegalStateException("Device verification is unavailable");
-    ui.authProfile = id;
-    ui.authEvent = event.getString("id");
-    startActivityForResult(confirm, request);
+    ui.authorization.begin(id, eventId, request, android.os.SystemClock.elapsedRealtime());
+    try {
+      startActivityForResult(confirm, request);
+    } catch (RuntimeException failure) {
+      ui.authorization.clear();
+      throw failure;
+    }
   }
 
   @Override
@@ -755,13 +756,17 @@ public final class MainActivity extends AppCompatActivity {
       return;
     }
     if (request != REVEAL && request != SEND) return;
+    final String id = ui.detail;
+    final String eventId = ui.authorization.consume(
+        id, request, result == RESULT_OK, android.os.SystemClock.elapsedRealtime());
     if (result != RESULT_OK) {
       message("Verification cancelled. Nothing was sent.");
       return;
     }
-    final String id = ui.authProfile, eventId = ui.authEvent;
-    ui.authProfile = "";
-    ui.authEvent = "";
+    if (eventId == null) {
+      message("Review the current unlock request and verify again.");
+      return;
+    }
     act(
         () -> {
           JSONObject event = PairStore.lockdown(this, id);

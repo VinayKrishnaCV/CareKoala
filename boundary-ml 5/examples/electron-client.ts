@@ -159,6 +159,7 @@ export function parseAnalysis(value: unknown): BoundaryAnalysis {
 }
 
 export async function analyzeVisibleConversation(
+  sessionToken: string,
   conversationId: string,
   messages: readonly BoundaryMessage[],
   boundaries: readonly string[] = [],
@@ -170,7 +171,11 @@ export async function analyzeVisibleConversation(
   };
   const response: Response = await fetch("http://127.0.0.1:8765/analyze", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    redirect: "error",
+    headers: {
+      "content-type": "application/json",
+      Authorization: "Bearer " + sessionToken,
+    },
     body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error("Analysis unavailable");

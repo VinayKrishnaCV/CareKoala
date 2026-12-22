@@ -58,19 +58,17 @@ class DomainProtection {
       throw Error("A domain protection update is already running.");
     this.pending = true;
     try {
-      const helper = path
-        .join(__dirname, "windows", "DomainProtection.ps1")
-        .replaceAll("'", "''");
-
-      const script = `$p=Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${helper}" -Mode ${mode}'; exit $p.ExitCode`;
+      const powershell = path.join(process.env.SystemRoot || "C:\\Windows",
+        "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
       await new Promise((resolve, reject) => {
         const child = spawn(
-          "powershell.exe",
+          powershell,
           [
             "-NoProfile",
             "-NonInteractive",
-            "-EncodedCommand",
-            Buffer.from(script, "utf16le").toString("base64"),
+            "-ExecutionPolicy", "Bypass",
+            "-File", path.join(__dirname, "windows", "RequestDomainChange.ps1"),
+            "-Mode", mode,
           ],
           { windowsHide: true, stdio: "ignore" },
         );

@@ -21,6 +21,8 @@ const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
 const { encodeFrames, parseFrames } = require("./ocr-frames");
 const crypto = require("node:crypto");
+const { authorize, ManualAlert } = require("./ipc-policy");
+const manualAlert = new ManualAlert();
 const { AutoMode, screenDigest } = require("./auto-mode");
 const { Settings } = require("./settings");
 const settings = new Settings();
@@ -40,10 +42,7 @@ let mainWindow,
 app.setPath("userData", path.join(app.getPath("appData"), "carekoala-desktop"));
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
-app.on("second-instance", () => {
-  mainWindow?.show();
-  mainWindow?.focus();
-});
+app.on("second-instance", openDashboard);
 
 const ENGINE = app.isPackaged
   ? path.join(process.resourcesPath, "engine")
@@ -65,6 +64,9 @@ if (ENGINE) {
   delete process.env.PYTHONPATH;
 }
 let backendUrl;
+const apiToken = process.env.CAREKOALA_API_TOKEN || crypto.randomBytes(32).toString("hex");
+delete process.env.CAREKOALA_API_TOKEN;
+const apiHeaders = { Authorization: "Bearer " + apiToken };
 let backendProcess = null;
 let heavyQueue = Promise.resolve();
 const workers = new Set();
@@ -84,9 +86,10 @@ function terminate(child) {
 }
 
 function handle(channel, callback) {
-  ipcMain.handle(channel, async (...args) => {
+  ipcMain.handle(channel, async (event, ...args) => {
     try {
-      return { ok: true, value: await callback(...args) };
+      authorize(channel, event, args, mainWindow, lockdown);
+      return { ok: true, value: await callback(event, ...args) };
     } catch (error) {
       return {
         ok: false,
@@ -107,16 +110,24 @@ function pythonPath() {
 }
 
 async function health() {
+  const nonce = crypto.randomBytes(32).toString("hex");
+  let info;
   try {
     const response = await fetch(`${backendUrl}/health`, {
+      headers: { "X-CareKoala-Challenge": nonce },
       signal: AbortSignal.timeout(1500),
       redirect: "error",
     });
     if (!response.ok) return null;
-    return await response.json();
+    info = await response.json();
   } catch {
     return null;
   }
+  const expected = crypto.createHmac("sha256", apiToken).update("health:" + nonce).digest("hex");
+  if (info?.proof !== expected)
+    throw Error("Cannot verify the local backend. Stop any older backend and reopen CareKoala.");
+  delete info.proof;
+  return info;
 }
 
 async function waitForBackend(timeoutMs = 30000) {
@@ -141,6 +152,7 @@ async function ensureBackend() {
   const env = {
     ...process.env,
     CAREKOALA_MOCK: MOCK_MODE ? "1" : "0",
+    CAREKOALA_API_TOKEN: apiToken,
   };
   backendProcess = spawn(
     pythonPath(),
@@ -161,15 +173,12 @@ async function ensureBackend() {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
-  backendProcess.stdout.on("data", (data) =>
-    console.log(`[backend] ${String(data).trim()}`),
-  );
-  backendProcess.stderr.on("data", (data) =>
-    console.error(`[backend] ${String(data).trim()}`),
-  );
-  backendProcess.on("error", (error) =>
-    console.error(`[backend] failed to start: ${error.message}`),
-  );
+  backendProcess.stdout.resume();
+  backendProcess.stderr.resume();
+  backendProcess.once("error", () => {
+    backendProcess = null;
+    console.error("Local backend could not start.");
+  });
   backendProcess.on("exit", () => {
     backendProcess = null;
   });
@@ -185,6 +194,7 @@ function serialHeavyTask(task) {
 async function releaseModel() {
   await ensureBackend();
   const response = await fetch(`${backendUrl}/model/release`, {
+    headers: apiHeaders,
     method: "POST",
     redirect: "error",
   });
@@ -192,16 +202,22 @@ async function releaseModel() {
     throw new Error("Could not release model memory before OCR.");
 }
 
+const useRapidOcr = !ENGINE && process.platform === "win32" &&
+  process.env.CAREKOALA_OCR_ENGINE === "rapidocr";
+
 function runOcrProcess(images) {
+  const worker = useRapidOcr ? path.join(PROJECT_ROOT, "runtime", "rapidocr", "Scripts", "python.exe") :
+    pythonPath();
   return new Promise((resolve, reject) => {
     const child = spawn(
-      pythonPath(),
+      worker,
       [path.join(__dirname, "python", "ocr_easy.py"), "--frames"],
       {
         cwd: PROJECT_ROOT,
         windowsHide: true,
         env: {
           ...process.env,
+          CAREKOALA_OCR_ENGINE: useRapidOcr ? "rapidocr" : "easyocr",
           PYTHONIOENCODING: "utf-8",
           OMP_NUM_THREADS: process.env.CAREKOALA_OCR_THREADS || "2",
           MKL_NUM_THREADS: process.env.CAREKOALA_OCR_THREADS || "2",
@@ -225,7 +241,9 @@ function runOcrProcess(images) {
     child.on("error", reject);
     child.on("close", async (code) => {
       if (code !== 0 || !(await sent)) {
-        reject(new Error("Could not read all captured displays. Check the local OCR installation."));
+        reject(new Error(useRapidOcr
+          ? "RapidOCR failed. Restart without -Lite to use EasyOCR."
+          : "Could not read all captured displays. Check the local OCR installation."));
         return;
       }
       try {
@@ -277,7 +295,7 @@ async function analyze(payload, real = false) {
         {
           method: "POST",
           redirect: "error",
-          headers: { "content-type": "application/json" },
+          headers: { ...apiHeaders, "content-type": "application/json" },
           body: JSON.stringify(request),
         },
       );
@@ -288,8 +306,7 @@ async function analyze(payload, real = false) {
             "Please review the conversation and boundaries. Some values exceed the supported limits.",
           );
         throw new Error(
-          body.detail?.message ||
-            "Local analysis failed. Please retry with a smaller capture area.",
+          "Local analysis failed. Please retry with a smaller capture area.",
         );
       }
       if (request.requests) {
@@ -363,17 +380,15 @@ let trayRunning;
 function refreshTray() {
   if (!tray || !auto) return;
   tray.setToolTip(`CareKoala: ${auto.status}`.slice(0, 120));
-  mainWindow?.webContents.send("carekoala:auto-status", auto.snapshot());
+  if (mainWindow?.isVisible())
+    mainWindow.webContents.send("carekoala:auto-status", auto.snapshot());
   if (trayRunning === auto.running) return;
   trayRunning = auto.running;
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
         label: "Open CareKoala",
-        click: () => {
-          mainWindow.show();
-          mainWindow.focus();
-        },
+        click: openDashboard,
       },
       {
         label: auto.running ? "Pause real mode" : "Start real mode",
@@ -463,7 +478,7 @@ async function initializeBackground() {
     },
   });
   lockdown = new Lockdown(settings, encryptLockdown, () => {
-    mainWindow?.show();
+    openDashboard();
     auto?.update(
       "Unlocked by guardian. Review the screen before restarting real mode.",
     );
@@ -478,9 +493,9 @@ async function initializeBackground() {
       });
       if (!sources.length || sources.some((s) => s.thumbnail.isEmpty()))
         throw new Error("Entire-screen capture unavailable.");
-      return sources.map((s) => s.thumbnail.toPNG());
+      return sources.map((s) => s.thumbnail);
     },
-    ocrScreens,
+    ocrScreens: (images) => ocrScreens(images.map((image) => image.toPNG())),
     frameKey: (images) => screenDigest(images, settings.data.triggers),
     hash: (t) => crypto.createHash("sha256").update(t).digest("hex"),
     decide: async (messages) => {
@@ -508,14 +523,11 @@ async function initializeBackground() {
     },
     changed: (state) => {
       refreshTray();
-      if (state.error) {
-        mainWindow?.show();
-        mainWindow?.focus();
-      }
+      if (state.error) openDashboard();
     },
   });
   tray = new Tray(trayIcon());
-  tray.on("double-click", () => mainWindow?.show());
+  tray.on("double-click", openDashboard);
   refreshTray();
   powerMonitor.on("lock-screen", () => {
     screenLocked = true;
@@ -567,6 +579,18 @@ function encryptLockdown(publicKey, payload) {
   });
 }
 
+function openDashboard() {
+  if (quitting || !tray) return;
+  if (lockdown?.active) {
+    lockdown.show();
+    return;
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) createWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1180,
@@ -583,6 +607,10 @@ function createWindow() {
     },
   });
   mainWindow = win;
+  win.on("show", () => {
+    if (auto && !win.webContents.isLoading())
+      win.webContents.send("carekoala:auto-status", auto.snapshot());
+  });
   win.on("close", (event) => {
     if (tray && !quitting) {
       event.preventDefault();
@@ -590,6 +618,9 @@ function createWindow() {
     }
   });
   win.removeMenu();
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.webContents.on("will-attach-webview", (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("did-finish-load", () => {
     console.log("CareKoala Electron UI loaded");
     const smokeExitMs = Number(process.env.CAREKOALA_SMOKE_EXIT_MS || 0);
@@ -644,6 +675,9 @@ handle("carekoala:choose-image", async () => {
   const file = selection.filePaths[0];
   const extension =
     path.extname(file).toLowerCase() === ".png" ? "png" : "jpeg";
+  const info = await fs.stat(file);
+  if (!info.isFile() || info.size > 15 * 1024 * 1024)
+    throw new Error("Choose a PNG or JPEG file up to 15 MB.");
   const bytes = await fs.readFile(file);
   if (bytes.length > 15 * 1024 * 1024)
     throw new Error("Image exceeds the 15 MB local limit.");
@@ -653,21 +687,18 @@ handle("carekoala:analyze", async (_event, payload) => {
   if (auto?.pending) throw new Error("Pause real mode before manual analysis.");
   const result = await analyze(payload);
 
-  return {
+  const review = {
     ...result,
     triggerMatches: triggers.matches(
       settings.data.triggers,
       payload.messages.map((m) => String(m.text)),
     ).length,
   };
+  review.alertTicket = manualAlert.issue(review, settings.public().fingerprint);
+  return review;
 });
-handle("carekoala:send-guardian-alert", (_event, payload) => {
-  if (
-    payload?.analysis?.status !== "concern_detected" &&
-    !(payload?.analysis?.triggerMatches > 0)
-  )
-    throw new Error("A detected concern is required.");
-  return sendGuardianAlert();
+handle("carekoala:send-guardian-alert", (_event, ticket) => {
+  return manualAlert.send(ticket, settings.public().fingerprint, () => sendGuardianAlert());
 });
 
 let testWarningPending = false;
@@ -683,6 +714,7 @@ handle("carekoala:send-test-warning", async () => {
 });
 handle("carekoala:settings", () => ({
   ...settings.public(),
+  lite: useRapidOcr,
   guardianRsa: settings.data.guardianRsa?.fingerprint,
   triggers: settings.data.triggers || [],
   auto: auto?.snapshot(),
@@ -768,9 +800,10 @@ handle("carekoala:create-pairing", async () => {
   settings.data.guardianRsa = null;
   return settings.createPair();
 });
-handle("carekoala:verify-pairing", (_event, fingerprint) =>
-  settings.verify(fingerprint),
-);
+handle("carekoala:verify-pairing", (_event, fingerprint) => {
+  requireUnlocked();
+  return settings.verify(fingerprint);
+});
 handle("carekoala:forget-pairing", async () => {
   requireUnlocked();
   if (enrollment?.approving) throw Error("Wait for pairing to finish.");
@@ -785,6 +818,7 @@ handle("carekoala:auto-start", async () => {
 });
 handle("carekoala:auto-stop", () => pauseReal());
 handle("carekoala:startup", async (_event, enabled) => {
+  requireUnlocked();
   if (typeof enabled !== "boolean") throw new Error("Invalid startup setting.");
   if (enabled && !settings.public().paired)
     throw new Error(
@@ -810,18 +844,19 @@ app
         app.quit();
         return;
       }
-    createWindow();
+    const resumeInTray = !MOCK_MODE && settings.data.resumeReal && settings.data.verified;
+    if (!resumeInTray && !settings.data.lockdown) createWindow();
     await initializeBackground();
+    if (!mainWindow && !auto.running && !lockdown.active) openDashboard();
   })
   .catch((error) => {
-    console.error(error.message);
+    console.error("CareKoala could not initialize the desktop session.");
+    if (!mainWindow && !lockdown?.active && !quitting) createWindow();
   });
 app.on("window-all-closed", () => {
   if (!tray && process.platform !== "darwin") app.quit();
 });
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
-});
+app.on("activate", openDashboard);
 app.on("before-quit", (event) => {
   if (lockdown?.active) {
     event.preventDefault();

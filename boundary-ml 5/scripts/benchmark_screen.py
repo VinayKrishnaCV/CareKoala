@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from boundary_ml.api import app
+from boundary_ml.api import SESSION, app
 
 
 def requests():
@@ -30,7 +30,7 @@ def requests():
 
 def main():
     batch = requests()
-    with TestClient(app) as client:
+    with TestClient(app, headers={"Authorization": "Bearer " + SESSION.decode()}) as client:
         def score(path, data):
             response = client.post(path, json=data)
             response.raise_for_status()
