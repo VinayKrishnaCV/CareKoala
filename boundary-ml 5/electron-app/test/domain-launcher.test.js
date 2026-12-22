@@ -15,6 +15,8 @@ test("Windows launcher passes a quoted helper path and validated action",
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ck user's folder "));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const launcher = path.join(root, "launcher.ps1");
+    const helper = path.join(root, "DomainProtection.ps1");
+    fs.writeFileSync(helper, "throw 'The fixture must never run'");
     const source = fs.readFileSync(path.join(__dirname, "../windows/RequestDomainChange.ps1"), "utf8");
     assert.equal(source.match(/Start-Process/g)?.length, 1);
     const mock = [
@@ -34,7 +36,10 @@ test("Windows launcher passes a quoted helper path and validated action",
     for (const mode of ["Enable", "Update", "Disable"]) {
       const result = run(mode);
       assert.equal(result.status, 0, result.stderr);
-      assert.ok(result.stdout.trim().endsWith('"' + path.join(root, "DomainProtection.ps1") + '" -Mode ' + mode));
+      const args = result.stdout.trim().match(/^.*-File "([^"]+)" -Mode (\w+)$/m);
+      assert.ok(args, "Expected a single quoted helper path and mode");
+      assert.equal(args[2], mode);
+      assert.equal(fs.realpathSync.native(args[1]), fs.realpathSync.native(helper));
     }
     assert.notEqual(run("Unknown").status, 0);
   });
